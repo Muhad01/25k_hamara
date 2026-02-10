@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { Suspense, useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { Calendar, Clock, MapPin, User, CheckCircle, AlertTriangle, ArrowRight, ArrowLeft } from "lucide-react"
@@ -22,7 +22,7 @@ const MOCK_SLOTS = [
     { id: 3, date: new Date(Date.now() + 86400000 * 5), start: "11:00", end: "12:00", score: 72, reason: "Gap between hearings found." },
 ]
 
-export default function ScheduleRecommendPage() {
+function RecommendContent() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const caseId = searchParams.get('case_id')
@@ -240,5 +240,13 @@ export default function ScheduleRecommendPage() {
                 </div>
             </div>
         </div>
+    )
+}
+
+export default function ScheduleRecommendPage() {
+    return (
+        <Suspense fallback={<div className="p-12 text-center text-muted-foreground">Loading scheduler…</div>}>
+            <RecommendContent />
+        </Suspense>
     )
 }

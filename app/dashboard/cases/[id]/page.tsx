@@ -1,0 +1,307 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { useParams, useRouter } from "next/navigation"
+import { motion } from "framer-motion"
+import {
+    ArrowLeft,
+    Calendar,
+    FileText,
+    Gavel,
+    Scale,
+    Clock,
+    AlertCircle,
+    User,
+    Upload,
+    CalendarDays,
+    CheckCircle2
+} from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { getCaseDetails } from "@/lib/case-service"
+
+export default function CaseDetailsPage() {
+    const router = useRouter()
+    const params = useParams()
+    const caseId = params.id as string
+
+    const [loading, setLoading] = useState(true)
+    const [caseData, setCaseData] = useState<any>(null)
+    const [error, setError] = useState<string | null>(null)
+    const [activeTab, setActiveTab] = useState<'overview' | 'hearings' | 'documents'>('overview')
+
+    useEffect(() => {
+        const fetchDetails = async () => {
+            try {
+                const data = await getCaseDetails(caseId)
+                setCaseData(data)
+            } catch (err: any) {
+                console.error(err)
+                setError(err.message || "Failed to load case details")
+            } finally {
+                setLoading(false)
+            }
+        }
+        if (caseId) fetchDetails()
+    }, [caseId])
+
+    if (loading) {
+        return (
+            <div className="flex h-96 items-center justify-center">
+                <div className="flex flex-col items-center gap-4">
+                    <div className="h-8 w-8 animate-spin rounded-full border-t-2 border-primary"></div>
+                    <p className="font-mono text-sm tracking-widest animate-pulse">LOADING CASE DATA...</p>
+                </div>
+            </div>
+        )
+    }
+
+    if (error || !caseData) {
+        return (
+            <div className="p-12 text-center">
+                <Alert variant="destructive" className="max-w-md mx-auto">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Error</AlertTitle>
+                    <AlertDescription>{error || "Case not found"}</AlertDescription>
+                </Alert>
+                <Button variant="ghost" onClick={() => router.back()} className="mt-4">
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back to Registry
+                </Button>
+            </div>
+        )
+    }
+
+    const getStatusColor = (status: string) => {
+        switch (status) {
+            case "open": return "bg-emerald-500/10 text-emerald-500 border-emerald-500/20";
+            case "closed": return "bg-slate-500/10 text-slate-500 border-slate-500/20";
+            case "pending": return "bg-amber-500/10 text-amber-500 border-amber-500/20";
+            default: return "bg-primary/10 text-primary border-primary/20";
+        }
+    }
+
+    return (
+        <div className="space-y-8 p-8 md:p-12 max-w-7xl mx-auto">
+
+            {/* Header */}
+            <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+                <div className="space-y-2">
+                    <div className="flex items-center gap-3">
+                        <Button variant="ghost" size="sm" className="pl-0 -ml-2 text-muted-foreground hover:text-foreground" onClick={() => router.back()}>
+                            <ArrowLeft className="mr-1 h-4 w-4" /> Back
+                        </Button>
+                        <Badge className={`uppercase font-mono tracking-widest ${getStatusColor(caseData.status)}`}>
+                            {caseData.status}
+                        </Badge>
+                        <Badge variant="outline" className="font-mono text-xs">
+                            {caseData.complexity_score}/10 Complexity
+                        </Badge>
+                    </div>
+                    <h1 className="text-3xl md:text-4xl font-light tracking-tight text-foreground">
+                        {caseData.case_number}
+                    </h1>
+                    <h2 className="text-xl font-medium text-muted-foreground">
+                        {caseData.title}
+                    </h2>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    {/* Actions */}
+                    <Button variant="outline" onClick={() => router.push(`/dashboard/schedule?case_id=${caseId}`)}>
+                        <CalendarDays className="mr-2 h-4 w-4" /> Schedule Hearing
+                    </Button>
+                    <Button>
+                        <Upload className="mr-2 h-4 w-4" /> Add Document
+                    </Button>
+                </div>
+            </div>
+
+            {/* Navigation Tabs */}
+            <div className="flex border-b border-border/40">
+                <TabButton
+                    active={activeTab === 'overview'}
+                    onClick={() => setActiveTab('overview')}
+                    icon={FileText}
+                    label="Overview"
+                />
+                <TabButton
+                    active={activeTab === 'hearings'}
+                    onClick={() => setActiveTab('hearings')}
+                    icon={Gavel}
+                    label={`Hearings (${caseData.hearings?.length || 0})`}
+                />
+                <TabButton
+                    active={activeTab === 'documents'}
+                    onClick={() => setActiveTab('documents')}
+                    icon={Scale}
+                    label={`Documents (${caseData.documents?.length || 0})`}
+                />
+            </div>
+
+            {/* Content Area */}
+            <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3 }}
+            >
+                {activeTab === 'overview' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        {/* Main Details */}
+                        <div className="md:col-span-2 space-y-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Description</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <p className="leading-relaxed text-sm md:text-base">
+                                        {caseData.description || "No description provided."}
+                                    </p>
+                                </CardContent>
+                            </Card>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <InfoCard icon={User} label="Presiding Judge" value={caseData.assigned_judge?.full_name || "Unassigned"} />
+                                <InfoCard icon={Scale} label="Court" value={caseData.courts?.name || "Unknown Court"} />
+                                <InfoCard icon={Calendar} label="Filing Date" value={new Date(caseData.filing_date).toLocaleDateString()} />
+                                <InfoCard icon={Clock} label="Priority Level" value={`${caseData.priority_level} - ${getPrioLabel(caseData.priority_level)}`} />
+                            </div>
+                        </div>
+
+                        {/* Recent Activity / Sidebar */}
+                        <div className="space-y-6">
+                            <Card className="bg-muted/30 border-dashed">
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase">Next Steps</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    <div className="flex items-start gap-3 text-sm">
+                                        <div className="mt-0.5 h-2 w-2 rounded-full bg-amber-400" />
+                                        <p>Review filed documents for completeness.</p>
+                                    </div>
+                                    <div className="flex items-start gap-3 text-sm">
+                                        <div className="mt-0.5 h-2 w-2 rounded-full bg-blue-400" />
+                                        <p>Assign hearing date based on judge availability.</p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === 'hearings' && (
+                    <div className="space-y-4">
+                        {caseData.hearings && caseData.hearings.length > 0 ? (
+                            caseData.hearings.map((h: any) => (
+                                <Card key={h.id}>
+                                    <CardContent className="p-6 flex items-center justify-between">
+                                        <div className="flex items-center gap-4">
+                                            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                                <Gavel className="w-5 h-5" />
+                                            </div>
+                                            <div>
+                                                <p className="font-medium">{h.hearing_type}</p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    {new Date(h.scheduled_start).toLocaleString()} • {h.courtroom || "TBD"}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <Badge variant={h.status === 'completed' ? 'secondary' : 'default'}>
+                                                {h.status}
+                                            </Badge>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))
+                        ) : (
+                            <div className="text-center py-12 border border-dashed rounded-lg">
+                                <Gavel className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+                                <h3 className="text-lg font-medium">No Hearings Scheduled</h3>
+                                <p className="text-muted-foreground mb-4">Schedule the first hearing to proceed.</p>
+                                <Button onClick={() => router.push(`/dashboard/schedule?case_id=${caseId}`)}>
+                                    Schedule Hearing
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {activeTab === 'documents' && (
+                    <div className="space-y-4">
+                        {caseData.documents && caseData.documents.length > 0 ? (
+                            caseData.documents.map((d: any) => (
+                                <Card key={d.id}>
+                                    <CardContent className="p-4 flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <FileText className="w-5 h-5 text-blue-500" />
+                                            <div>
+                                                <p className="text-sm font-medium">{d.file_url?.split('/').pop() || "Document"}</p>
+                                                <p className="text-xs text-muted-foreground">Uploaded {new Date(d.uploaded_at).toLocaleDateString()}</p>
+                                            </div>
+                                        </div>
+                                        <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                                            View
+                                        </a>
+                                    </CardContent>
+                                </Card>
+                            ))
+                        ) : (
+                            <div className="text-center py-12 border border-dashed rounded-lg">
+                                <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4 opacity-50" />
+                                <h3 className="text-lg font-medium">No Documents</h3>
+                                <p className="text-muted-foreground">Upload evidence, motions, or orders.</p>
+                            </div>
+                        )}
+                    </div>
+                )}
+            </motion.div>
+        </div>
+    )
+}
+
+function TabButton({ active, onClick, icon: Icon, label }: any) {
+    return (
+        <button
+            onClick={onClick}
+            className={`flex items-center gap-2 px-6 py-3 text-sm font-medium transition-colors relative ${active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+                }`}
+        >
+            <Icon className="w-4 h-4" />
+            {label}
+            {active && (
+                <motion.div
+                    layoutId="activeTab"
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary"
+                />
+            )}
+        </button>
+    )
+}
+
+function InfoCard({ icon: Icon, label, value }: any) {
+    return (
+        <Card>
+            <CardContent className="p-4 flex items-center gap-4">
+                <div className="h-10 w-10 rounded-full bg-accent/10 flex items-center justify-center text-accent">
+                    <Icon className="w-5 h-5" />
+                </div>
+                <div>
+                    <p className="text-[10px] font-mono tracking-widest uppercase text-muted-foreground">{label}</p>
+                    <p className="font-medium">{value}</p>
+                </div>
+            </CardContent>
+        </Card>
+    )
+}
+
+function getPrioLabel(level: number) {
+    if (level >= 5) return 'Critical';
+    if (level >= 4) return 'Urgent';
+    if (level >= 3) return 'High';
+    if (level >= 2) return 'Normal';
+    return 'Low';
+}

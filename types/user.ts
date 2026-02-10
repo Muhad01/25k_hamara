@@ -1,6 +1,6 @@
 export type UserRole = 'admin' | 'judge' | 'lawyer' | 'clerk' | 'public';
 
-export type UserProfile = {
+export interface UserProfile {
     id: string;
     email: string;
     full_name: string;
@@ -9,4 +9,8 @@ export type UserProfile = {
     assigned_court_id?: string;
     avatar_url?: string;
     created_at: string;
-};
+    updated_at: string;
+    courts?: {
+        name: string;
+    };
+}

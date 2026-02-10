@@ -54,10 +54,10 @@ export function AdminDashboard() {
                         <Users className="w-5 h-5 text-primary" /> User Management
                     </h2>
                     <div className="grid grid-cols-2 gap-4">
-                        <ActionCard icon={Users} label="Manage Users" href="/admin/users" />
-                        <ActionCard icon={ShieldCheck} label="RBAC Policies" href="/admin/roles" />
-                        <ActionCard icon={FileText} label="System Logs" href="/admin/logs" />
-                        <ActionCard icon={BarChart3} label="Analytics" href="/admin/analytics" />
+                        <ActionCard icon={Users} label="Manage Users" href="/dashboard/users" />
+                        <ActionCard icon={FileText} label="Case Registry" href="/dashboard/cases" />
+                        <ActionCard icon={ShieldCheck} label="RBAC Policies" href="/dashboard/roles" />
+                        <ActionCard icon={BarChart3} label="Analytics" href="/dashboard/analytics" />
                     </div>
                 </div>
             </div>
@@ -105,7 +105,7 @@ export function JudgeDashboard() {
                     <div className="grid gap-3">
                         <ActionCard icon={FileText} label="Write Judgment" href="/dashboard/judgments/new" />
                         <ActionCard icon={CalendarDays} label="My Calendar" href="/dashboard/schedule" />
-                        <ActionCard icon={Search} label="Case Search" href="/dashboard/search" />
+                        <ActionCard icon={Search} label="Case Search" href="/dashboard/cases" />
                     </div>
                 </div>
             </div>
@@ -153,9 +153,9 @@ export function LawyerDashboard() {
                 <div className="rounded-lg border border-border/60 bg-card/50 p-6 backdrop-blur-sm">
                     <h2 className="text-xl font-light mb-4">Actions</h2>
                     <div className="grid grid-cols-2 gap-3">
-                        <ActionCard icon={FileText} label="E-File Motion" href="/filing/new" />
-                        <ActionCard icon={CalendarDays} label="Request Adjournment" href="/schedule/request" />
-                        <ActionCard icon={Users} label="Client Portal" href="/clients" />
+                        <ActionCard icon={FileText} label="E-File Motion" href="/dashboard/cases/new" />
+                        <ActionCard icon={CalendarDays} label="Request Adjournment" href="/dashboard/schedule/request" />
+                        <ActionCard icon={Users} label="Client Portal" href="/dashboard/clients" />
                     </div>
                 </div>
             </div>
@@ -185,8 +185,8 @@ export function ClerkDashboard() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <ActionCard icon={CalendarDays} label="Schedule Calendar" href="/dashboard/schedule" />
                     <ActionCard icon={AlertTriangle} label="Conflicts (3)" href="/dashboard/conflicts" />
-                    <ActionCard icon={Users} label="Judge Roster" href="/dashboard/judges" />
-                    <ActionCard icon={FileText} label="Case Registry" href="/dashboard/registry" />
+                    <ActionCard icon={FileText} label="Case Registry" href="/dashboard/cases" />
+                    <ActionCard icon={Users} label="Judge Roster" href="/dashboard/users" />
                 </div>
             </div>
         </div>
@@ -240,6 +240,7 @@ function ActionCard({ icon: Icon, label, href }: { icon: LucideIcon, label: stri
             <motion.div
                 whileHover={{ scale: 1.02 }}
                 className="flex flex-col items-center justify-center p-4 h-full border border-border/40 rounded-lg bg-background/40 hover:bg-accent/5 transition-colors"
+                title={`Go to ${label}`}
             >
                 <Icon className="w-6 h-6 mb-3 text-muted-foreground group-hover:text-primary transition-colors" />
                 <span className="text-xs font-mono tracking-wider text-center">{label}</span>

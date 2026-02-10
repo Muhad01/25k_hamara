@@ -1,7 +1,9 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   AlertTriangle,
   BarChart3,
@@ -12,6 +14,7 @@ import {
 } from "lucide-react"
 import { CustomCursor } from "@/components/custom-cursor"
 import { SmoothScroll } from "@/components/smooth-scroll"
+import { supabase } from "@/lib/supabase/client"
 
 const stats = [
   {
@@ -70,6 +73,41 @@ const actions = [
 ]
 
 export default function DashboardPage() {
+  const router = useRouter()
+  const [checkingSession, setCheckingSession] = useState(true)
+
+  useEffect(() => {
+    let mounted = true
+    const checkSession = async () => {
+      const { data, error } = await supabase.auth.getSession()
+      if (!mounted) return
+      if (error || !data.session) {
+        router.push("/login")
+        return
+      }
+      setCheckingSession(false)
+    }
+
+    checkSession()
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        router.push("/login")
+        return
+      }
+      setCheckingSession(false)
+    })
+
+    return () => {
+      mounted = false
+      authListener.subscription.unsubscribe()
+    }
+  }, [router])
+
+  if (checkingSession) {
+    return null
+  }
+
   return (
     <SmoothScroll>
       <CustomCursor />

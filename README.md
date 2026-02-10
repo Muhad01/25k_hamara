@@ -63,9 +63,24 @@ Metro District Court: 15 judges, 2,000 pending cases, 50 new cases/week, 100+ la
 - ML: Python (scikit-learn, XGBoost)
 - Frontend: React + D3.js for heatmaps/graphs
 
+## Supabase Auth (Implemented)
+The UI now uses Supabase email/password authentication for access to the scheduling console.
+
+### Environment
+Set these values in `.env.local`:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+Optional server-side usage:
+- `SUPABASE_SERVICE_ROLE_KEY` (only for trusted server operations)
+
+### Pages
+- `app/login/page.tsx` signs users in with Supabase Auth.
+- `app/signin/page.tsx` creates accounts via Supabase Auth.
+- `app/dashboard/page.tsx` checks for a valid session and redirects to `/login` if missing.
+
 ## Next Steps
 1. Confirm target stack and hosting.
 2. Define domain schema and constraints.
 3. Build scheduling MVP with synthetic data.
 4. Add explainability and transparency UI.
-

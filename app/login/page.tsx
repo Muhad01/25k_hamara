@@ -10,12 +10,7 @@ import { Navbar } from "@/components/navbar"
 import { CustomCursor } from "@/components/custom-cursor"
 import { SmoothScroll } from "@/components/smooth-scroll"
 import { ArrowRight } from "lucide-react"
-
-// Demo credentials
-const DEMO_CREDENTIALS = {
-  email: "demo@eduplatform.com",
-  password: "demo123",
-}
+import { supabase } from "@/lib/supabase/client"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -32,24 +27,19 @@ export default function LoginPage() {
     setError("")
     setIsLoading(true)
 
-    // Simulate API call
-    setTimeout(() => {
-      // Check demo credentials
-      if (formData.email === DEMO_CREDENTIALS.email && formData.password === DEMO_CREDENTIALS.password) {
-        // Store user data
-        const userData = {
-          name: "Demo User",
-          email: formData.email,
-        }
-        localStorage.setItem("user", JSON.stringify(userData))
-        
-        // Redirect to dashboard
-        router.push("/dashboard")
-      } else {
-        setError("Invalid email or password. Use demo credentials.")
-        setIsLoading(false)
-      }
-    }, 1000)
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: formData.email,
+      password: formData.password,
+    })
+
+    if (signInError) {
+      setError(signInError.message)
+      setIsLoading(false)
+      return
+    }
+
+    router.push("/dashboard")
+    setIsLoading(false)
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,9 +95,9 @@ export default function LoginPage() {
                 transition={{ delay: 0.5 }}
                 className="mt-4 p-4 border border-accent/20 rounded-lg bg-accent/5"
               >
-                <p className="font-mono text-xs text-muted-foreground mb-2">Demo Credentials:</p>
-                <p className="font-mono text-xs text-accent">Email: {DEMO_CREDENTIALS.email}</p>
-                <p className="font-mono text-xs text-accent">Password: {DEMO_CREDENTIALS.password}</p>
+                <p className="font-mono text-xs text-muted-foreground">
+                  Use your court scheduling account credentials.
+                </p>
               </motion.div>
             </div>
 
@@ -189,6 +179,10 @@ export default function LoginPage() {
                 </Label>
               </div>
 
+              {error && (
+                <p className="font-mono text-xs text-red-400">{error}</p>
+              )}
+
               {/* Submit Button */}
               <motion.button
                 data-cursor-hover
@@ -263,4 +257,3 @@ export default function LoginPage() {
     </SmoothScroll>
   )
 }
-

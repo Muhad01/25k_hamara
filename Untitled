@@ -1,0 +1,125 @@
+Problem Statement 3: Algorithmic Courtroom Case
+Scheduling & Justice Optimization System
+Overview
+Design an intelligent court case scheduling system optimizing judicial resource allocation
+while maintaining fairness, transparency, and accountability. Balance judge expertise, case
+complexity, lawyer availability, and public interest while minimizing justice delivery delays.
+Problem Context
+Judicial systems face massive case backlogs from inefficient scheduling ignoring judge
+specialization, case interdependencies, witness availability, and fair workload distribution.
+Manual systems cannot adapt dynamically to new filings, withdrawals, or adjournments,
+causing cascading delays.
+Core Requirements (75 Points)
+1. Multi-Tenant Judicial System Architecture (9 Points)
+Multi-level hierarchy: Supreme Court/High Court/District Courts (different tenants). Each
+court manages independent dockets with cross-court case transfers and appeals. Role-based
+access: Chief Justice/Presiding Judge, Court Administrator/Scheduler, Lawyers/Public
+Prosecutors, Litigants/Public (read-only). Jurisdiction management: Civil, Criminal, Family,
+Tax, Constitutional divisions with territorial boundaries.
+2. Comprehensive Case Management System (11 Points)
+Case filing/registration with metadata (type, jurisdiction, parties, filing date), complexity
+score (1-10), urgency classification (Habeas Corpus, Bail, Injunction, Regular), public
+interest score, connected cases, required hearing duration estimate. Case lifecycle tracking:
+Filed → Admitted → Listed → Hearing → Reserved → Judgment → Archived with status
+history and adjournment tracking. Document management with upload
+pleadings/evidence/orders, version control, access control. Party and lawyer management
+with multiple parties, lawyer associations, firm conflicts, unavailability calendar.
+3. Intelligent Constraint-Based Scheduling Engine (18 Points)
+Constraint satisfaction and optimization algorithm continuously scheduling/rescheduling
+cases. Hard constraints: judge expertise matches jurisdiction, lawyer conflict prevention,
+judge recusal/bias constraints, courtroom availability, minimum 7-day advance listing,
+maximum 6 hours court time daily, witness availability coordination. Soft constraints:
+minimize case pendency (older cases prioritized), balance judge workload, reduce lawyer
+travel time (batch cases), maximize public interest case visibility (morning slots), minimize
+total delay days, prefer continuous hearings. Dynamic rescheduling triggers: new urgent case
+filed, case withdrawn/settled, judge illness/leave, lawyer adjournment request, witness
+unavailability, courtroom unavailable. Explainability: human-readable delay explanations,
+conflict graph for unavailability, alternative scenarios, justified priority ordering.
+© 2026 Software Society, Military College of Signals, NUST. All Rights Reserved.
+4. Judge Expertise & Workload Management (10 Points)
+Judge profiles with specializations (civil, criminal, tax, constitutional, family), experience
+level, historical case disposal rate, current workload, leave calendar, performance metrics.
+Bias/recusal tracking with automated conflict detection, family relationship checks, financial
+interest conflicts. Workload balancing preventing >2x average pending cases, distribute
+complex cases evenly, new judges get simpler cases initially.
+5. Interactive Court Calendar Heatmap (10 Points)
+Visual calendar interface: month view with color-coded case density, week view with
+detailed time slots, day view with courtroom-wise schedule. Heatmap indicators: green (light
+workload <50% capacity), yellow (moderate 50-80%), red (overloaded >80%), purple
+(blocked). Interactive: click date to see cases, drag-and-drop rescheduling with conflict
+warnings, filter by case type/judge/lawyer/urgency, quick view upcoming hearings (next 7
+days).
+6. Conflict Visualization & Resolution Panel (10 Points)
+Conflict graph visualization with nodes (Cases, Judges, Lawyers, Courtrooms) and edges
+(Conflicts-red, Dependencies-blue). Interactive graph to explore conflict chains. Conflict
+types: lawyer double-booking, judge expertise mismatch, courtroom unavailability, witness
+scheduling conflicts. Automated resolution suggestions: "Move Case A to 2 PM", "Reassign
+to Judge B", "Split multi-day hearing". Manual override with justification required.
+7. Delay Justification & Transparency Dashboard (7 Points)
+Public-facing transparency panel: search any case number for scheduling history, view
+adjournments and reasons, see queue position, projected next hearing date with confidence
+interval. Delay explanation engine: "Your case is delayed because: 15 older urgent cases
+ahead, required judge on medical leave, co-defendant's lawyer unavailable". What-if
+scenarios. Appeals and escalation: flag cases delayed beyond statutory limits, automatic
+escalation to Chief Justice, citizens request priority review with justification.
+8. Digital Signature & Document Verification (Required)
+Web Crypto API implementation for digital signatures on court orders. PKI for certificate
+management. Verify document authenticity using asymmetric encryption. Generate tamperproof PDFs with embedded signatures. Blockchain-inspired hash chain for document
+versioning.
+9. Semantic Legal Document Search (Required)
+NLP-powered semantic search across judgments and case law using TensorFlow.js with
+sentence embeddings (Universal Sentence Encoder). Find similar cases with different
+wording. Citation network visualization. Extract legal entities (acts, sections, precedents)
+using Named Entity Recognition. Full-text search with relevance ranking and snippet
+highlighting.
+© 2026 Software Society, Military College of Signals, NUST. All Rights Reserved.
+AI/ML Integration (20 Points)
+1. Case Duration Drift Prediction (10 Points)
+ML regression model predicting actual hearing time based on case type/complexity score,
+number of parties/witnesses, lawyer's historical case duration patterns, judge's average
+hearing speed, total pleadings/evidence volume (pages), previous adjournments count, time
+since filing (aging factor). Use Random Forest/XGBRegressor. Evaluation: MAE on test set.
+Predict number of hearings needed and total time. Continuous learning from closed cases.
+2. Case Outcome & Settlement Probability Prediction (5 Points)
+Predict likelihood of settlement before trial, plaintiff victory probability, appeal likelihood.
+Features: case type, jurisdiction, parties, lawyer win rates, judge's historical ruling patterns,
+similar precedent outcomes. Suggest mediation for high-settlement-probability cases.
+3. Judge-Case Matching Optimization (5 Points)
+ML-based judge assignment matching judge expertise to case requirements. Consider judge's
+disposal rate for complexity level. Predict optimal judge for fastest resolution. Features: judge
+specialization vectors, case requirement vectors, historical judge-case performance. Output:
+ranked list of best judges for each case.
+Deployment & Production Readiness (5 Points)
+Government-grade security with penetration testing checklist. Data privacy compliance
+(GDPR/equivalent). Audit logging with immutable logs. Disaster recovery with documented
+backup/restore. Auto-scaling for traffic spikes during high-profile cases. CDN integration for
+static assets. API documentation (Swagger/OpenAPI). 99.9% uptime monitoring with
+alerting.
+Data Resources (Free/Public)
+• Legal case data: Use Harvard Caselaw Access Project (free API), CourtListener
+dataset, or create synthetic cases
+• Judge/lawyer data: Generate using legal professional data templates
+• Legal documents: Use public domain court judgments from government websites
+• Training data for ML: Extract from public court records or create synthetic case
+histories
+• Citation network: Build from open-access legal databases
+• Legal entities (acts/sections): Use government legislative databases (free)
+Sample Test Scenario
+Metro District Court: 15 judges across 5 divisions, 2,000 pending cases, 50 new cases filed
+weekly, 100+ lawyers practicing, 10 courtrooms with varying capabilities, 20-30 hearings
+scheduled daily.
+Scoring Breakdown
+Category Points
+Multi-Tenant Architecture 9
+Case Management System 11
+Constraint-Based Scheduler 18
+Judge & Workload Management 10
+Court Calendar Heatmap 10
+Conflict Visualization 10
+Delay Justification Panel 7
+AI: Duration Prediction 10
+AI: Settlement Probability 5
+AI: Judge-Case Matching 5
+Deployment & Production 5
+TOTAL 100
+

@@ -3,7 +3,6 @@
 import { useRef } from "react"
 import Link from "next/link"
 import { motion, useScroll, useTransform } from "framer-motion"
-import { SentientSphere } from "./sentient-sphere"
 
 export function Hero() {
   const containerRef = useRef<HTMLElement>(null)
@@ -21,11 +20,6 @@ export function Hero() {
       ref={containerRef}
       className="relative h-screen w-full overflow-hidden bg-background"
     >
-      {/* 3D Sphere Background */}
-      <div className="absolute inset-0">
-        <SentientSphere />
-      </div>
-
       {/* Typography Overlay */}
       <motion.div style={{ opacity, scale }} className="relative z-10 h-full flex flex-col justify-between p-8 md:p-12 md:px-12 md:py-20">
         {/* Top Left */}

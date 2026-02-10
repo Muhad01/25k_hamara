@@ -4,7 +4,6 @@ import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
 import { useRouter } from "next/navigation"
 import { Search, Loader2, Filter, RefreshCw } from "lucide-react"
-import { SentientSphere } from "@/components/sentient-sphere"
 import { CustomCursor } from "@/components/custom-cursor"
 import { SmoothScroll } from "@/components/smooth-scroll"
 import { JobCard } from "@/components/job-card"
@@ -83,11 +82,6 @@ export default function JobsPage() {
     <SmoothScroll>
       <CustomCursor />
       <div className="relative min-h-screen w-full overflow-hidden bg-[#050505]">
-        {/* 3D Sphere Background */}
-        <div className="absolute inset-0 opacity-20">
-          <SentientSphere />
-        </div>
-
         {/* Header */}
         <motion.header
           initial={{ y: -100 }}

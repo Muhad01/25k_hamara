@@ -1,0 +1,24 @@
+[
+  {
+    "target": "hearing_duration_minutes",
+    "model_path": "/home/kernel/Desktop/25k_hamara/data/models/hearing_duration_model.joblib",
+    "mae": 15.861851207796656,
+    "best_params": {
+      "model__max_depth": 6,
+      "model__min_samples_leaf": 2,
+      "model__min_samples_split": 2,
+      "model__n_estimators": 400
+    }
+  },
+  {
+    "target": "num_hearings",
+    "model_path": "/home/kernel/Desktop/25k_hamara/data/models/num_hearings_model.joblib",
+    "mae": 0.14650000000000002,
+    "best_params": {
+      "model__max_depth": 10,
+      "model__min_samples_leaf": 1,
+      "model__min_samples_split": 2,
+      "model__n_estimators": 400
+    }
+  }
+]

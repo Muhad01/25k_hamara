@@ -3,14 +3,17 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Navbar } from "@/components/navbar"
 import { CustomCursor } from "@/components/custom-cursor"
 import { SmoothScroll } from "@/components/smooth-scroll"
 import { ArrowRight } from "lucide-react"
+import { supabase } from "@/lib/supabase/client"
 
 export default function SignInPage() {
+  const router = useRouter()
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -18,14 +21,37 @@ export default function SignInPage() {
     confirmPassword: "",
   })
   const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState("")
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setError("")
     setIsLoading(true)
-    // Handle sign in logic here
-    setTimeout(() => {
+
+    if (formData.password !== formData.confirmPassword) {
+      setError("Passwords do not match.")
       setIsLoading(false)
-    }, 1000)
+      return
+    }
+
+    const { error: signUpError } = await supabase.auth.signUp({
+      email: formData.email,
+      password: formData.password,
+      options: {
+        data: {
+          full_name: formData.name,
+        },
+      },
+    })
+
+    if (signUpError) {
+      setError(signUpError.message)
+      setIsLoading(false)
+      return
+    }
+
+    router.push("/dashboard")
+    setIsLoading(false)
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,7 +99,7 @@ export default function SignInPage() {
                 transition={{ delay: 0.4 }}
                 className="font-mono text-sm text-muted-foreground"
               >
-                Join the education platform
+                Create an account for the scheduling console
               </motion.p>
             </div>
 
@@ -227,4 +253,6 @@ export default function SignInPage() {
     </SmoothScroll>
   )
 }
-
+              {error && (
+                <p className="font-mono text-xs text-red-400">{error}</p>
+              )}

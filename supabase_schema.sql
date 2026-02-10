@@ -33,6 +33,8 @@ CREATE TABLE public.users (
     role user_role DEFAULT 'public',
     specialization TEXT[], -- e.g. ['Criminal', 'Family']
     assigned_court_id UUID REFERENCES public.courts(id),
+    signing_public_key TEXT,
+    signing_key_alg TEXT,
     avatar_url TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -81,6 +83,28 @@ CREATE TABLE public.documents (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Document Versions: Hash chain for tamper-evident versioning
+CREATE TABLE public.document_versions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    document_id UUID REFERENCES public.documents(id) ON DELETE CASCADE,
+    version_number INTEGER NOT NULL,
+    content_hash TEXT NOT NULL,
+    previous_hash TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(document_id, version_number)
+);
+
+-- Document Signatures: Web Crypto signatures for authenticity
+CREATE TABLE public.document_signatures (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    document_id UUID REFERENCES public.documents(id) ON DELETE CASCADE,
+    signer_id UUID REFERENCES public.users(id),
+    payload_hash TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    algorithm TEXT NOT NULL,
+    signed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Hearings: Detailed schedule events
 CREATE TABLE public.hearings (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -127,6 +151,8 @@ ALTER TABLE public.judge_metrics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hearings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.document_versions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.document_signatures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.case_lawyers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedule_constraints ENABLE ROW LEVEL SECURITY;
 
@@ -170,6 +196,26 @@ CREATE POLICY "Clerks and Admins can create/edit cases" ON public.cases FOR ALL 
 -- POLICIES: HEARINGS
 CREATE POLICY "Hearings are public" ON public.hearings FOR SELECT USING (true);
 CREATE POLICY "Clerks and Admins manage hearings" ON public.hearings FOR ALL USING (public.get_user_role() IN ('clerk', 'admin'));
+
+-- POLICIES: DOCUMENTS
+CREATE POLICY "Documents are viewable by staff" ON public.documents FOR SELECT USING (
+    public.get_user_role() IN ('judge', 'clerk', 'admin')
+);
+CREATE POLICY "Judges and Clerks manage documents" ON public.documents FOR ALL USING (
+    public.get_user_role() IN ('judge', 'clerk', 'admin')
+);
+
+-- POLICIES: DOCUMENT VERSIONS
+CREATE POLICY "Document versions are public" ON public.document_versions FOR SELECT USING (true);
+CREATE POLICY "Judges and Admins manage document versions" ON public.document_versions FOR ALL USING (
+    public.get_user_role() IN ('judge', 'admin')
+);
+
+-- POLICIES: DOCUMENT SIGNATURES
+CREATE POLICY "Document signatures are public" ON public.document_signatures FOR SELECT USING (true);
+CREATE POLICY "Judges and Admins manage document signatures" ON public.document_signatures FOR ALL USING (
+    public.get_user_role() IN ('judge', 'admin')
+);
 
 -- POLICIES: CASE LAWYERS
 CREATE POLICY "Case lawyers are viewable by staff" ON public.case_lawyers FOR SELECT USING (

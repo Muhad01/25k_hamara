@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import {
@@ -14,7 +14,8 @@ import {
     User,
     Upload,
     CalendarDays,
-    CheckCircle2
+    CheckCircle2,
+    ShieldCheck
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,19 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { getCaseDetails, getJudgesWithMetrics } from "@/lib/case-service"
 import { rankJudges } from "@/lib/judge-matching"
+import { supabase } from "@/lib/supabase/client"
+import { getCurrentUserProfile } from "@/lib/user-service"
+import {
+    buildDocumentPayload,
+    getOrCreateLocalKeyPair,
+    hashPayload,
+    importPrivateKey,
+    importPublicKey,
+    signHash,
+    SIGN_ALGORITHM_LABEL,
+    verifyHashSignature
+} from "@/lib/signature-service"
+import { toast } from "@/hooks/use-toast"
 
 function buildFeaturePayload(caseData: any) {
     const text = `${caseData?.title || ""} ${caseData?.description || ""}`.trim()
@@ -57,6 +71,50 @@ export default function CaseDetailsPage() {
     const [mlPredictions, setMlPredictions] = useState<{ duration?: number; hearings?: number } | null>(null)
     const [judgeRanks, setJudgeRanks] = useState<any[] | null>(null)
     const [judgeError, setJudgeError] = useState<string | null>(null)
+    const [profile, setProfile] = useState<any>(null)
+    const [documentSignatures, setDocumentSignatures] = useState<Record<string, any[]>>({})
+    const [documentVersions, setDocumentVersions] = useState<Record<string, any[]>>({})
+    const [uploadingDoc, setUploadingDoc] = useState(false)
+    const [uploadError, setUploadError] = useState<string | null>(null)
+    const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+    const sharedDocs = [
+        { name: "Sample Court Document", url: "/docs/sample_document.pdf", type: "application/pdf" },
+        { name: "Sample Court Order", url: "/docs/sample_order.pdf", type: "application/pdf" }
+    ]
+
+    const ensureDocumentRecord = async (doc: { name: string; url: string; type: string }) => {
+        if (!caseData || !profile) throw new Error("Missing case context.")
+        const { data: existing } = await supabase
+            .from("documents")
+            .select("*")
+            .eq("case_id", caseData.id)
+            .eq("file_url", doc.url)
+            .limit(1)
+            .maybeSingle()
+
+        if (existing) return existing
+
+        const { data: created, error } = await supabase
+            .from("documents")
+            .insert({
+                case_id: caseData.id,
+                uploader_id: profile.id,
+                file_name: doc.name,
+                file_url: doc.url,
+                file_type: doc.type,
+                document_category: "order",
+            })
+            .select()
+            .single()
+
+        if (error) throw error
+        setCaseData((prev: any) => ({
+            ...prev,
+            documents: [...(prev?.documents || []), created],
+        }))
+        return created
+    }
 
     useEffect(() => {
         const fetchDetails = async () => {
@@ -72,6 +130,18 @@ export default function CaseDetailsPage() {
         }
         if (caseId) fetchDetails()
     }, [caseId])
+
+    useEffect(() => {
+        const loadProfile = async () => {
+            try {
+                const data = await getCurrentUserProfile()
+                setProfile(data)
+            } catch (err) {
+                console.error(err)
+            }
+        }
+        loadProfile()
+    }, [])
 
     useEffect(() => {
         const runPredictions = async () => {
@@ -141,6 +211,53 @@ export default function CaseDetailsPage() {
         fetchJudgeRanks()
     }, [caseData])
 
+    useEffect(() => {
+        const loadSignatures = async () => {
+            if (!caseData?.documents || caseData.documents.length === 0) return
+            const docIds = caseData.documents.map((d: any) => d.id)
+            try {
+                const [sigRes, verRes] = await Promise.all([
+                    supabase
+                        .from("document_signatures")
+                        .select(`
+                            id,
+                            document_id,
+                            signer_id,
+                            payload_hash,
+                            signature,
+                            algorithm,
+                            signed_at,
+                            signer:users (full_name, signing_public_key)
+                        `)
+                        .in("document_id", docIds)
+                        .order("signed_at", { ascending: false }),
+                    supabase
+                        .from("document_versions")
+                        .select("id, document_id, version_number, content_hash, previous_hash, created_at")
+                        .in("document_id", docIds)
+                        .order("version_number", { ascending: false })
+                ])
+
+                const sigMap: Record<string, any[]> = {}
+                ;(sigRes.data || []).forEach((s: any) => {
+                    if (!sigMap[s.document_id]) sigMap[s.document_id] = []
+                    sigMap[s.document_id].push(s)
+                })
+                setDocumentSignatures(sigMap)
+
+                const verMap: Record<string, any[]> = {}
+                ;(verRes.data || []).forEach((v: any) => {
+                    if (!verMap[v.document_id]) verMap[v.document_id] = []
+                    verMap[v.document_id].push(v)
+                })
+                setDocumentVersions(verMap)
+            } catch (err) {
+                console.error(err)
+            }
+        }
+        loadSignatures()
+    }, [caseData])
+
     if (loading) {
         return (
             <div className="flex h-96 items-center justify-center">
@@ -178,6 +295,196 @@ export default function CaseDetailsPage() {
 
     const featurePayload = buildFeaturePayload(caseData)
 
+    const canSign = profile?.role === "judge" || profile?.role === "admin"
+
+    const handleSignDocument = async (doc: any) => {
+        try {
+            if (!profile) {
+                toast({ title: "Sign-in required", description: "Please sign in to sign documents.", variant: "destructive" })
+                return
+            }
+            if (!canSign) {
+                toast({ title: "Not authorized", description: "Only judges or admins can sign documents.", variant: "destructive" })
+                return
+            }
+
+            const keys = await getOrCreateLocalKeyPair()
+            const privateKey = await importPrivateKey(keys.privateKeyJwk)
+
+            if (!profile.signing_public_key) {
+                await supabase
+                    .from("users")
+                    .update({ signing_public_key: JSON.stringify(keys.publicKeyJwk), signing_key_alg: SIGN_ALGORITHM_LABEL })
+                    .eq("id", profile.id)
+            }
+
+            const payload = buildDocumentPayload(doc)
+            const payloadHash = await hashPayload(payload)
+            const signature = await signHash(payloadHash, privateKey)
+
+            const { data: latestVersion } = await supabase
+                .from("document_versions")
+                .select("version_number, content_hash")
+                .eq("document_id", doc.id)
+                .order("version_number", { ascending: false })
+                .limit(1)
+                .maybeSingle()
+
+            const nextVersion = (latestVersion?.version_number || 0) + 1
+            const previousHash = latestVersion?.content_hash || null
+
+            await supabase.from("document_versions").insert({
+                document_id: doc.id,
+                version_number: nextVersion,
+                content_hash: payloadHash,
+                previous_hash: previousHash
+            })
+
+            const { error } = await supabase.from("document_signatures").insert({
+                document_id: doc.id,
+                signer_id: profile.id,
+                payload_hash: payloadHash,
+                signature,
+                algorithm: SIGN_ALGORITHM_LABEL
+            })
+
+            if (error) throw error
+
+            toast({ title: "Document signed", description: "Signature stored and hash chain extended." })
+
+            const updated = await supabase
+                .from("document_signatures")
+                .select(`
+                    id,
+                    document_id,
+                    signer_id,
+                    payload_hash,
+                    signature,
+                    algorithm,
+                    signed_at,
+                    signer:users (full_name, signing_public_key)
+                `)
+                .eq("document_id", doc.id)
+                .order("signed_at", { ascending: false })
+
+            const sigMap = { ...documentSignatures }
+            sigMap[doc.id] = updated.data || []
+            setDocumentSignatures(sigMap)
+        } catch (err: any) {
+            console.error(err)
+            toast({ title: "Signing failed", description: err.message || "Unable to sign document.", variant: "destructive" })
+        }
+    }
+
+    const handleVerifyDocument = async (doc: any) => {
+        try {
+            const signatures = documentSignatures[doc.id] || []
+            const latest = signatures[0]
+            if (!latest) {
+                toast({ title: "No signature", description: "This document has no recorded signatures." })
+                return
+            }
+
+            const signerKeyRaw = latest.signer?.signing_public_key
+            if (!signerKeyRaw) {
+                toast({ title: "Missing public key", description: "Signer public key not found." })
+                return
+            }
+
+            const signerKeyJwk = JSON.parse(signerKeyRaw)
+            const publicKey = await importPublicKey(signerKeyJwk)
+            const payloadHash = await hashPayload(buildDocumentPayload(doc))
+            const ok = await verifyHashSignature(payloadHash, latest.signature, publicKey)
+
+            toast({
+                title: ok ? "Signature valid" : "Signature invalid",
+                description: ok ? "Document hash matches signature." : "Signature mismatch detected.",
+                variant: ok ? "default" : "destructive"
+            })
+        } catch (err: any) {
+            console.error(err)
+            toast({ title: "Verification failed", description: err.message || "Unable to verify signature.", variant: "destructive" })
+        }
+    }
+
+    const handleSignSharedDoc = async (doc: { name: string; url: string; type: string }) => {
+        try {
+            const record = await ensureDocumentRecord(doc)
+            await handleSignDocument(record)
+        } catch (err: any) {
+            console.error(err)
+            setUploadError(err.message || "Unable to prepare shared document.")
+            toast({ title: "Sign failed", description: err.message || "Unable to sign shared document.", variant: "destructive" })
+        }
+    }
+
+    const handleVerifySharedDoc = async (doc: { name: string; url: string; type: string }) => {
+        try {
+            const record = await ensureDocumentRecord(doc)
+            await handleVerifyDocument(record)
+        } catch (err: any) {
+            console.error(err)
+            setUploadError(err.message || "Unable to verify shared document.")
+            toast({ title: "Verify failed", description: err.message || "Unable to verify shared document.", variant: "destructive" })
+        }
+    }
+
+    const handlePickDocument = () => {
+        fileInputRef.current?.click()
+    }
+
+    const handleUploadDocument = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0]
+        if (!file || !caseData || !profile) return
+        setUploadingDoc(true)
+        setUploadError(null)
+        try {
+            const fileExt = file.name.split(".").pop() || "pdf"
+            const filePath = `${caseData.id}/${Date.now()}_${file.name.replace(/\s+/g, "_")}`
+
+            const { error: uploadError } = await supabase
+                .storage
+                .from("case-documents")
+                .upload(filePath, file, { cacheControl: "3600", upsert: false })
+
+            if (uploadError) throw uploadError
+
+            const { data: publicUrl } = supabase
+                .storage
+                .from("case-documents")
+                .getPublicUrl(filePath)
+
+            const { data: newDoc, error } = await supabase
+                .from("documents")
+                .insert({
+                    case_id: caseData.id,
+                    uploader_id: profile.id,
+                    file_name: file.name,
+                    file_url: publicUrl.publicUrl,
+                    file_type: file.type || `application/${fileExt}`,
+                    document_category: "evidence",
+                })
+                .select()
+                .single()
+
+            if (error) throw error
+
+            setCaseData((prev: any) => ({
+                ...prev,
+                documents: [...(prev?.documents || []), newDoc],
+            }))
+
+            toast({ title: "Document uploaded", description: "File added to case documents." })
+        } catch (err: any) {
+            console.error(err)
+            setUploadError(err.message || "Unable to upload document.")
+            toast({ title: "Upload failed", description: err.message || "Unable to upload document.", variant: "destructive" })
+        } finally {
+            setUploadingDoc(false)
+            if (fileInputRef.current) fileInputRef.current.value = ""
+        }
+    }
+
     return (
         <div className="space-y-8 p-8 md:p-12 max-w-7xl mx-auto">
 
@@ -208,11 +515,24 @@ export default function CaseDetailsPage() {
                     <Button variant="outline" onClick={() => router.push(`/dashboard/schedule?case_id=${caseId}`)}>
                         <CalendarDays className="mr-2 h-4 w-4" /> Schedule Hearing
                     </Button>
-                    <Button>
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="hidden"
+                        onChange={handleUploadDocument}
+                    />
+                    <Button onClick={handlePickDocument} disabled={uploadingDoc}>
                         <Upload className="mr-2 h-4 w-4" /> Add Document
                     </Button>
                 </div>
             </div>
+            {uploadError && (
+                <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Document Upload Failed</AlertTitle>
+                    <AlertDescription>{uploadError}</AlertDescription>
+                </Alert>
+            )}
 
             {/* Navigation Tabs */}
             <div className="flex border-b border-border/40">
@@ -579,6 +899,45 @@ export default function CaseDetailsPage() {
 
                 {activeTab === 'documents' && (
                     <div className="space-y-4">
+                        {uploadError && (
+                            <Alert variant="destructive">
+                                <AlertCircle className="h-4 w-4" />
+                                <AlertTitle>Document Upload Failed</AlertTitle>
+                                <AlertDescription>{uploadError}</AlertDescription>
+                            </Alert>
+                        )}
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Shared Documents (MVP)</CardTitle>
+                                <CardDescription>Static documents available to all cases until uploads are enabled.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                {sharedDocs.map((doc) => (
+                                    <div key={doc.url} className="flex items-center justify-between text-sm">
+                                        <div className="flex items-center gap-3">
+                                            <FileText className="w-4 h-4 text-muted-foreground" />
+                                            <div>
+                                                <p className="font-medium">{doc.name}</p>
+                                                <p className="text-xs text-muted-foreground">{doc.type}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Button variant="outline" size="sm" onClick={() => handleVerifySharedDoc(doc)}>
+                                                Verify
+                                            </Button>
+                                            {canSign && (
+                                                <Button size="sm" onClick={() => handleSignSharedDoc(doc)}>
+                                                    Sign
+                                                </Button>
+                                            )}
+                                            <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                                                View
+                                            </a>
+                                        </div>
+                                    </div>
+                                ))}
+                            </CardContent>
+                        </Card>
                         {caseData.documents && caseData.documents.length > 0 ? (
                             caseData.documents.map((d: any) => (
                                 <Card key={d.id}>
@@ -586,13 +945,36 @@ export default function CaseDetailsPage() {
                                         <div className="flex items-center gap-3">
                                             <FileText className="w-5 h-5 text-blue-500" />
                                             <div>
-                                                <p className="text-sm font-medium">{d.file_url?.split('/').pop() || "Document"}</p>
-                                                <p className="text-xs text-muted-foreground">Uploaded {new Date(d.uploaded_at).toLocaleDateString()}</p>
+                                                <p className="text-sm font-medium">{d.file_name || d.file_url?.split('/').pop() || "Document"}</p>
+                                                <p className="text-xs text-muted-foreground">Uploaded {new Date(d.created_at).toLocaleDateString()}</p>
+                                                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                                                    <ShieldCheck className="h-3 w-3" />
+                                                    {documentSignatures[d.id]?.length ? (
+                                                        <span>Signed · {documentSignatures[d.id].length} signatures</span>
+                                                    ) : (
+                                                        <span>Unsigned</span>
+                                                    )}
+                                                </div>
+                                                {documentVersions[d.id]?.length ? (
+                                                    <p className="text-[10px] text-muted-foreground mt-1">
+                                                        Version {documentVersions[d.id][0].version_number} · Hash {String(documentVersions[d.id][0].content_hash).slice(0, 8)}…
+                                                    </p>
+                                                ) : null}
                                             </div>
                                         </div>
-                                        <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
-                                            View
-                                        </a>
+                                        <div className="flex items-center gap-2">
+                                            <Button variant="outline" size="sm" onClick={() => handleVerifyDocument(d)}>
+                                                Verify
+                                            </Button>
+                                            {canSign && (
+                                                <Button size="sm" onClick={() => handleSignDocument(d)}>
+                                                    Sign
+                                                </Button>
+                                            )}
+                                            <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                                                View
+                                            </a>
+                                        </div>
                                     </CardContent>
                                 </Card>
                             ))

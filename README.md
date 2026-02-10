@@ -154,6 +154,13 @@ Judicial systems face massive case backlogs from inefficient scheduling that ign
 - API documentation (Swagger/OpenAPI).
 - 99.9% uptime monitoring with alerting.
 
+## Digital Signature MVP
+- Client-side Web Crypto (RSA-PSS) signs document hashes.
+- Public keys stored on user profiles for verification.
+- Signature records stored in `document_signatures`.
+- Tamper-evident hash chain stored in `document_versions`.
+- PDF embedding is tracked via hash/signature metadata (full PDF embedding pending).
+
 ## Data Resources (Free/Public)
 - Legal case data: Harvard Caselaw Access Project API, CourtListener dataset, or synthetic cases.
 - Judge and lawyer data: generate using legal professional templates.

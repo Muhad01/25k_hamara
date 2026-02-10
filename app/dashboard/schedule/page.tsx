@@ -7,6 +7,7 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, MapPin, Cal
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getAllHearingsForUser } from "@/lib/judgment-service" // Or schedule-service
 import { getCurrentUserProfile } from "@/lib/user-service"
@@ -32,6 +33,14 @@ export default function SchedulePage() {
   const [constraints, setConstraints] = useState<any[]>([])
   const [draggedHearing, setDraggedHearing] = useState<any | null>(null)
   const [caseLawyerMap, setCaseLawyerMap] = useState<Record<string, string[]>>({})
+  const [runDate, setRunDate] = useState<string>(() => {
+    const d = new Date()
+    d.setDate(d.getDate() + 7)
+    return d.toISOString().slice(0, 10)
+  })
+  const [runLoading, setRunLoading] = useState(false)
+  const [runResult, setRunResult] = useState<any | null>(null)
+  const [runError, setRunError] = useState<string | null>(null)
 
   useEffect(() => {
     const loadData = async () => {
@@ -69,6 +78,28 @@ export default function SchedulePage() {
     }
     loadData()
   }, [])
+
+  const runScheduler = async () => {
+    setRunLoading(true)
+    setRunError(null)
+    setRunResult(null)
+    try {
+      const res = await fetch("/api/schedule/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: runDate }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json?.error || "Schedule run failed")
+      setRunResult(json)
+      toast({ title: "Schedule generated", description: `Scheduled ${json.scheduled?.length || 0} cases.` })
+    } catch (err: any) {
+      setRunError(err.message || "Failed to run scheduler")
+      toast({ title: "Schedule run failed", description: err.message || "Unknown error", variant: "destructive" })
+    } finally {
+      setRunLoading(false)
+    }
+  }
 
   useEffect(() => {
     const loadConstraints = async () => {
@@ -446,6 +477,71 @@ export default function SchedulePage() {
           </div>
         </div>
       </div>
+
+      <Card className="border-border/60 bg-card/50">
+        <CardHeader>
+          <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Scheduling Engine</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+              <Input
+                type="date"
+                value={runDate}
+                onChange={(e) => setRunDate(e.target.value)}
+                className="w-[160px]"
+              />
+            </div>
+            <Button onClick={runScheduler} disabled={runLoading}>
+              {runLoading ? "Running..." : "Run Scheduler"}
+            </Button>
+            {runError && <span className="text-xs text-destructive">{runError}</span>}
+          </div>
+          {runResult && (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-lg border border-border/50 p-3">
+                <p className="text-xs font-mono tracking-widest text-muted-foreground">SCHEDULED</p>
+                <p className="text-2xl font-light">{runResult.scheduled?.length || 0}</p>
+                <div className="mt-3 space-y-2 text-xs text-muted-foreground">
+                  {(runResult.scheduled || []).slice(0, 3).map((s: any) => (
+                    <div key={s.case_id} className="flex items-center justify-between">
+                      <span className="font-mono">{s.case_number}</span>
+                      <span>{new Date(s.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="rounded-lg border border-border/50 p-3">
+                <p className="text-xs font-mono tracking-widest text-muted-foreground">CONFLICTS</p>
+                <p className="text-2xl font-light">{runResult.conflicts?.length || 0}</p>
+                <div className="mt-3 space-y-2 text-xs text-muted-foreground">
+                  {(runResult.conflicts || []).slice(0, 3).map((c: any, idx: number) => (
+                    <div key={idx} className="flex items-center justify-between">
+                      <span className="font-mono">{c.case_number || "Case"}</span>
+                      <span>{c.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+          {runResult && (
+            <div className="rounded-lg border border-border/50 p-3">
+              <p className="text-xs font-mono tracking-widest text-muted-foreground">EXPLAINABILITY</p>
+              <div className="mt-2 text-xs text-muted-foreground">
+                {(runResult.scheduled || []).slice(0, 1).map((s: any) => (
+                  <div key={s.case_id}>
+                    <p>Case {s.case_number} prioritized due to {s.explainability?.priority_ordering?.urgency || "urgency"}.</p>
+                    <p>Judge selection: {s.explainability?.judge_selection?.judge_name}.</p>
+                    <p>Alternatives: {(s.explainability?.alternative_scenarios || []).map((a: any) => a.judge_name).join(", ")}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Sidebar: Upcoming / Today */}

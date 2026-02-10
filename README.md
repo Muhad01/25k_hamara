@@ -1,70 +1,195 @@
 # Algorithmic Courtroom Case Scheduling & Justice Optimization System
 
-Design an intelligent court case scheduling system optimizing judicial resources while maintaining fairness, transparency, and accountability. The system balances judge expertise, case complexity, lawyer availability, public interest, and minimizes justice delivery delays.
+**Problem Statement 3: Algorithmic Courtroom Case Scheduling & Justice Optimization System**
 
-## Problem Statement
-This project implements "Problem Statement 3: Algorithmic Courtroom Case Scheduling & Justice Optimization System" as provided by Software Society, Military College of Signals, NUST (2026).
+## Overview
+Design an intelligent court case scheduling system optimizing judicial resource allocation while maintaining fairness, transparency, and accountability. Balance judge expertise, case complexity, lawyer availability, and public interest while minimizing justice delivery delays.
 
-## Core Capabilities
-- Multi-tenant judiciary architecture across Supreme/High/District courts with jurisdictional boundaries.
-- End-to-end case lifecycle management with metadata, documents, parties, and scheduling history.
-- Constraint-based scheduling engine with hard and soft constraints plus dynamic rescheduling.
-- Judge expertise, workload, and recusal/bias management.
-- Interactive calendar heatmap and drag-and-drop scheduling with conflict warnings.
-- Conflict visualization with automated resolution suggestions and manual override workflow.
-- Public transparency dashboard with delay justifications and escalation triggers.
-- Digital signatures, PKI-backed document verification, and tamper-proof artifacts.
-- Semantic legal document search with embeddings, NER, and citation networks.
-- AI/ML models for duration drift, settlement probability, and judge-case matching.
-- Production readiness with security, privacy, audit logs, DR, and uptime monitoring.
+## Problem Context
+Judicial systems face massive case backlogs from inefficient scheduling that ignores judge specialization, case interdependencies, witness availability, and fair workload distribution. Manual systems cannot adapt dynamically to new filings, withdrawals, or adjournments, causing cascading delays.
 
-## Functional Scope Mapping
-Each requirement is addressed as a dedicated module with clear boundaries:
-- Tenancy & Jurisdiction
-- Case Registry & Lifecycle
-- Scheduling Engine
-- Judge & Workload Management
-- Calendar & Heatmap UI
-- Conflict Graph & Resolution Panel
-- Transparency & Delay Justification
-- Digital Signature & Verification
-- Semantic Legal Search
-- AI/ML Prediction Services
-- Production & Compliance
+## Core Requirements (75 Points)
 
-## Data Sources
-- Harvard Caselaw Access Project API
-- CourtListener dataset
-- Public domain judgments from government portals
-- Synthetic case histories for training
-- Open legislative databases for acts/sections
+### 1. Multi-Tenant Judicial System Architecture (9 Points)
+- Multi-level hierarchy: Supreme Court, High Court, District Courts as separate tenants.
+- Independent dockets with cross-court case transfers and appeals.
+- Role-based access: Chief Justice or Presiding Judge, Court Administrator or Scheduler, Lawyers or Public Prosecutors, Litigants or Public (read-only).
+- Jurisdiction management: Civil, Criminal, Family, Tax, Constitutional divisions with territorial boundaries.
 
-## Sample Scenario Target
-Metro District Court: 15 judges, 2,000 pending cases, 50 new cases/week, 100+ lawyers, 10 courtrooms, 20-30 hearings/day.
+### 2. Comprehensive Case Management System (11 Points)
+- Case filing and registration with metadata: type, jurisdiction, parties, filing date.
+- Complexity score (1-10), urgency classification (Habeas Corpus, Bail, Injunction, Regular), public interest score.
+- Connected cases and required hearing duration estimate.
+- Case lifecycle tracking: Filed → Admitted → Listed → Hearing → Reserved → Judgment → Archived with status history and adjournment tracking.
+- Document management: pleadings, evidence, orders; version control; access control.
+- Party and lawyer management: multiple parties, lawyer associations, firm conflicts, unavailability calendar.
 
-## Non-Goals (Initial Phase)
-- Replacing court clerks or legal decision-making.
-- Automatic judgment generation.
-- Public dissemination of sealed or sensitive documents.
+### 3. Intelligent Constraint-Based Scheduling Engine (18 Points)
+- Constraint satisfaction and optimization algorithm for continuous scheduling and rescheduling.
+- Hard constraints:
+- Judge expertise matches jurisdiction.
+- Lawyer conflict prevention.
+- Judge recusal and bias constraints.
+- Courtroom availability.
+- Minimum 7-day advance listing.
+- Maximum 6 hours court time daily.
+- Witness availability coordination.
+- Soft constraints:
+- Minimize case pendency with older cases prioritized.
+- Balance judge workload.
+- Reduce lawyer travel time by batching cases.
+- Maximize public interest case visibility (morning slots).
+- Minimize total delay days.
+- Prefer continuous hearings.
+- Dynamic rescheduling triggers:
+- New urgent case filed.
+- Case withdrawn or settled.
+- Judge illness or leave.
+- Lawyer adjournment request.
+- Witness unavailability.
+- Courtroom unavailable.
+- Explainability:
+- Human-readable delay explanations.
+- Conflict graph for unavailability.
+- Alternative scenarios.
+- Justified priority ordering.
 
-## Deliverables (High-Level)
-- Multi-tenant backend with role-based access control.
-- Scheduling/optimization engine with explainability.
-- Web UI for calendar, conflict, and transparency views.
-- ML services with evaluation reports.
-- API documentation (OpenAPI).
-- Security and compliance checklist.
+### 4. Judge Expertise & Workload Management (10 Points)
+- Judge profiles: specializations (civil, criminal, tax, constitutional, family), experience level.
+- Historical case disposal rate, current workload, leave calendar, performance metrics.
+- Bias and recusal tracking with automated conflict detection, family relationship checks, financial interest conflicts.
+- Workload balancing:
+- Prevent >2x average pending cases.
+- Distribute complex cases evenly.
+- Assign simpler cases to new judges initially.
 
-## Suggested Tech Stack (Editable)
-- Backend: Node.js or Python (FastAPI)
-- Database: PostgreSQL + PostGIS
-- Search: Elasticsearch / OpenSearch
-- Graph: Neo4j for conflict/citation networks
-- ML: Python (scikit-learn, XGBoost)
-- Frontend: React + D3.js for heatmaps/graphs
+### 5. Interactive Court Calendar Heatmap (10 Points)
+- Visual calendar interface:
+- Month view with color-coded case density.
+- Week view with detailed time slots.
+- Day view with courtroom-wise schedule.
+- Heatmap indicators:
+- Green: light workload <50% capacity.
+- Yellow: moderate 50-80%.
+- Red: overloaded >80%.
+- Purple: blocked.
+- Interactivity:
+- Click date to see cases.
+- Drag-and-drop rescheduling with conflict warnings.
+- Filter by case type, judge, lawyer, urgency.
+- Quick view upcoming hearings (next 7 days).
+
+### 6. Conflict Visualization & Resolution Panel (10 Points)
+- Conflict graph visualization with nodes: Cases, Judges, Lawyers, Courtrooms.
+- Edges: Conflicts (red), Dependencies (blue).
+- Interactive graph to explore conflict chains.
+- Conflict types:
+- Lawyer double-booking.
+- Judge expertise mismatch.
+- Courtroom unavailability.
+- Witness scheduling conflicts.
+- Automated resolution suggestions: move case, reassign judge, split multi-day hearing.
+- Manual override with justification required.
+
+### 7. Delay Justification & Transparency Dashboard (7 Points)
+- Public-facing transparency panel:
+- Search any case number for scheduling history.
+- View adjournments and reasons.
+- See queue position.
+- Projected next hearing date with confidence interval.
+- Delay explanation engine:
+- "Your case is delayed because: 15 older urgent cases ahead, required judge on medical leave, co-defendant's lawyer unavailable."
+- What-if scenarios.
+- Appeals and escalation:
+- Flag cases delayed beyond statutory limits.
+- Automatic escalation to Chief Justice.
+- Citizens request priority review with justification.
+
+### 8. Digital Signature & Document Verification (Required)
+- Web Crypto API for digital signatures on court orders.
+- PKI for certificate management.
+- Verify document authenticity using asymmetric encryption.
+- Tamper-proof PDFs with embedded signatures.
+- Blockchain-inspired hash chain for document versioning.
+
+### 9. Semantic Legal Document Search (Required)
+- NLP-powered semantic search across judgments and case law.
+- Sentence embeddings for similarity search.
+- Citation network visualization.
+- Named Entity Recognition for acts, sections, precedents.
+- Full-text search with relevance ranking and snippet highlighting.
+
+## AI/ML Integration (20 Points)
+
+### 1. Case Duration Drift Prediction (10 Points)
+- Regression model predicting actual hearing time based on:
+- Case type, complexity score, number of parties and witnesses.
+- Lawyer historical case duration patterns.
+- Judge average hearing speed.
+- Pleadings and evidence volume (pages).
+- Previous adjournments count.
+- Time since filing (aging factor).
+- Evaluate with MAE on test set.
+- Predict number of hearings needed and total time.
+- Continuous learning from closed cases.
+
+### 2. Case Outcome & Settlement Probability Prediction (5 Points)
+- Predict settlement likelihood, plaintiff victory probability, appeal likelihood.
+- Features: case type, jurisdiction, parties, lawyer win rates, judge ruling patterns, similar precedent outcomes.
+- Suggest mediation for high-settlement-probability cases.
+
+### 3. Judge-Case Matching Optimization (5 Points)
+- ML-based judge assignment matching judge expertise to case requirements.
+- Consider judge disposal rate for complexity level.
+- Output ranked list of best judges per case.
+
+## Deployment & Production Readiness (5 Points)
+- Government-grade security with penetration testing checklist.
+- Data privacy compliance (GDPR-equivalent).
+- Audit logging with immutable logs.
+- Disaster recovery with documented backup and restore.
+- Auto-scaling for traffic spikes during high-profile cases.
+- CDN integration for static assets.
+- API documentation (Swagger/OpenAPI).
+- 99.9% uptime monitoring with alerting.
+
+## Data Resources (Free/Public)
+- Legal case data: Harvard Caselaw Access Project API, CourtListener dataset, or synthetic cases.
+- Judge and lawyer data: generate using legal professional templates.
+- Legal documents: public domain court judgments from government websites.
+- Training data for ML: public court records or synthetic case histories.
+- Citation network: open-access legal databases.
+- Legal entities (acts and sections): government legislative databases.
+
+## Sample Test Scenario
+Metro District Court: 15 judges across 5 divisions, 2,000 pending cases, 50 new cases filed weekly, 100+ lawyers practicing, 10 courtrooms with varying capabilities, 20-30 hearings scheduled daily.
+
+## Scoring Breakdown
+| Category | Points |
+| --- | --- |
+| Multi-Tenant Architecture | 9 |
+| Case Management System | 11 |
+| Constraint-Based Scheduler | 18 |
+| Judge & Workload Management | 10 |
+| Court Calendar Heatmap | 10 |
+| Conflict Visualization | 10 |
+| Delay Justification Panel | 7 |
+| AI: Duration Prediction | 10 |
+| AI: Settlement Probability | 5 |
+| AI: Judge-Case Matching | 5 |
+| Deployment & Production | 5 |
+| TOTAL | 100 |
+
+## Bonus Features (Hackathon Differentiators)
+- Explainability-first scheduling reports exportable as PDF for judicial review.
+- Fairness metrics dashboard: workload variance, adjournment bias indicators, delay equity by case category.
+- Scenario simulator: compare scheduling policies and show downstream delay impact.
+- "What-changed" timeline for each case with diffed schedule rationale.
+- Public trust toolkit: plain-language summaries and accessibility-first UI modes.
+- Incident response playbooks and runbooks for operations.
 
 ## Supabase Auth (Implemented)
-The UI now uses Supabase email/password authentication for access to the scheduling console.
+The UI uses Supabase email and password authentication for access to the scheduling console.
 
 ### Environment
 Set these values in `.env.local`:

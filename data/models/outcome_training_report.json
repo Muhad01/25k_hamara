@@ -1,0 +1,17 @@
+[
+  {
+    "target": "settlement_probability",
+    "model_path": "/home/kernel/Desktop/25k_hamara/data/models/settlement_model.joblib",
+    "mae": 0.02826903246597095
+  },
+  {
+    "target": "plaintiff_win_probability",
+    "model_path": "/home/kernel/Desktop/25k_hamara/data/models/plaintiff_win_model.joblib",
+    "mae": 0.027404913286655515
+  },
+  {
+    "target": "appeal_probability",
+    "model_path": "/home/kernel/Desktop/25k_hamara/data/models/appeal_model.joblib",
+    "mae": 0.033279195001723424
+  }
+]

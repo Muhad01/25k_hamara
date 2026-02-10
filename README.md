@@ -193,6 +193,24 @@ Metro District Court: 15 judges across 5 divisions, 2,000 pending cases, 50 new 
 Models are trained locally from `data/synthetic_cases.json` and saved to `data/models/*.joblib`.
 Inference uses the saved files and does not retrain unless the files are missing.
 
+### Use Pretrained Models (Out of the Box)
+This repo includes trained `.joblib` models under `data/models/`, so teammates can run inference immediately.
+
+### Inference API Example
+```bash
+curl -X POST http://localhost:3000/api/ml/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "target":"hearing_duration_minutes",
+    "case_type":"civil",
+    "citation_count":3,
+    "word_count":4200,
+    "paragraph_count":120,
+    "complexity_score":7,
+    "adjournments_count":2
+  }'
+```
+
 ### Train Once
 ```bash
 python3 scripts/train_models.py
@@ -200,6 +218,29 @@ python3 scripts/train_models.py
 
 ### Auto-Train on First Inference
 If a model file is missing, the API will run `scripts/train_models.py` once and then serve predictions.
+
+### Outcome Models (Synthetic)
+Outcome models (settlement probability, plaintiff win probability, appeal likelihood) are trained on synthetic labels.
+
+Run once:
+```bash
+python3 scripts/generate_synthetic_outcomes.py
+python3 scripts/train_outcome_models.py
+```
+
+Or call the API directly (auto-trains if models are missing):
+```bash
+curl -X POST http://localhost:3000/api/ml/outcomes \
+  -H "Content-Type: application/json" \
+  -d '{
+    "case_type":"civil",
+    "citation_count":3,
+    "word_count":4200,
+    "paragraph_count":120,
+    "complexity_score":7,
+    "adjournments_count":2
+  }'
+```
 
 ## Supabase Auth (Implemented)
 The UI uses Supabase email and password authentication for access to the scheduling console.

@@ -188,6 +188,18 @@ Metro District Court: 15 judges across 5 divisions, 2,000 pending cases, 50 new 
 - Public trust toolkit: plain-language summaries and accessibility-first UI modes.
 - Incident response playbooks and runbooks for operations.
 
+## ML Model Serving (Local)
+Models are trained locally from `data/synthetic_cases.json` and saved to `data/models/*.joblib`.
+Inference uses the saved files and does not retrain unless the files are missing.
+
+### Train Once
+```bash
+python3 scripts/train_models.py
+```
+
+### Auto-Train on First Inference
+If a model file is missing, the API will run `scripts/train_models.py` once and then serve predictions.
+
 ## Supabase Auth (Implemented)
 The UI uses Supabase email and password authentication for access to the scheduling console.
 

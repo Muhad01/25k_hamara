@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { motion } from "framer-motion"
 import { Search as SearchIcon, ArrowRight, Loader2, AlertCircle, Scale, Shield, Calendar } from "lucide-react"
 import Link from "next/link"
@@ -26,6 +26,16 @@ export default function SearchPage() {
     const [queueInfo, setQueueInfo] = useState<Record<string, any>>({})
     const [requestNote, setRequestNote] = useState<Record<string, string>>({})
     const [requestStatus, setRequestStatus] = useState<Record<string, string>>({})
+    const [intakeCaseNumber, setIntakeCaseNumber] = useState("")
+    const [intakeJustification, setIntakeJustification] = useState("")
+    const [intakeTranscript, setIntakeTranscript] = useState<string | null>(null)
+    const [intakeExtraction, setIntakeExtraction] = useState<any | null>(null)
+    const [intakeStatus, setIntakeStatus] = useState<string | null>(null)
+    const [recording, setRecording] = useState(false)
+    const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null)
+    const [ttsAudioUrl, setTtsAudioUrl] = useState<string | null>(null)
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+    const mediaChunksRef = useRef<Blob[]>([])
 
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -94,6 +104,83 @@ export default function SearchPage() {
             setError("An error occurred while searching. Please try again.")
         } finally {
             setLoading(false)
+        }
+    }
+
+    const startRecording = async () => {
+        setIntakeStatus(null)
+        setIntakeTranscript(null)
+        setIntakeExtraction(null)
+        setAudioPreviewUrl(null)
+        setTtsAudioUrl(null)
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+            const recorder = new MediaRecorder(stream)
+            mediaRecorderRef.current = recorder
+            mediaChunksRef.current = []
+
+            recorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    mediaChunksRef.current.push(event.data)
+                }
+            }
+
+            recorder.onstop = () => {
+                stream.getTracks().forEach((track) => track.stop())
+                const audioBlob = new Blob(mediaChunksRef.current, { type: "audio/webm" })
+                const url = URL.createObjectURL(audioBlob)
+                setAudioPreviewUrl(url)
+            }
+
+            recorder.start()
+            setRecording(true)
+        } catch (err) {
+            console.error(err)
+            setIntakeStatus("Microphone access denied or unavailable.")
+        }
+    }
+
+    const stopRecording = () => {
+        if (mediaRecorderRef.current && recording) {
+            mediaRecorderRef.current.stop()
+            setRecording(false)
+        }
+    }
+
+    const submitVoiceIntake = async () => {
+        if (!audioPreviewUrl) {
+            setIntakeStatus("Record a short message before submitting.")
+            return
+        }
+        if (!intakeCaseNumber.trim()) {
+            setIntakeStatus("Enter a case number to route the request.")
+            return
+        }
+        try {
+            setIntakeStatus("Submitting voice request...")
+            const audioBlob = await fetch(audioPreviewUrl).then((res) => res.blob())
+            const form = new FormData()
+            form.append("audio", audioBlob, "intake.webm")
+            form.append("case_number", intakeCaseNumber.trim())
+            if (intakeJustification.trim()) {
+                form.append("typed_justification", intakeJustification.trim())
+            }
+
+            const res = await fetch("/api/voice/intake", {
+                method: "POST",
+                body: form,
+            })
+            const json = await res.json()
+            if (!res.ok) {
+                throw new Error(json?.error || "Voice intake failed")
+            }
+            setIntakeTranscript(json?.transcript || null)
+            setIntakeExtraction(json?.extracted || null)
+            setIntakeStatus(json?.message || "Request submitted.")
+            setTtsAudioUrl(json?.tts_audio || null)
+        } catch (err: any) {
+            console.error(err)
+            setIntakeStatus(err?.message || "Voice intake failed.")
         }
     }
 
@@ -167,6 +254,69 @@ export default function SearchPage() {
 
                 {/* Results Section */}
                 <div className="max-w-4xl mx-auto px-8 pb-32">
+                    <div className="mb-10">
+                        <Card className="border-border/60">
+                            <CardHeader>
+                                <CardTitle className="text-lg">Voice Priority Intake (Urdu)</CardTitle>
+                                <CardDescription>
+                                    Record a brief request in Urdu. The system transcribes, extracts intent, and files a priority request.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="grid md:grid-cols-2 gap-4">
+                                    <div>
+                                        <p className="text-xs text-muted-foreground mb-2">Case Number</p>
+                                        <Input
+                                            value={intakeCaseNumber}
+                                            onChange={(e) => setIntakeCaseNumber(e.target.value)}
+                                            placeholder="e.g. US-LEFEMINE-V-WIDEMAN-001"
+                                        />
+                                    </div>
+                                    <div>
+                                        <p className="text-xs text-muted-foreground mb-2">Optional Typed Justification</p>
+                                        <Input
+                                            value={intakeJustification}
+                                            onChange={(e) => setIntakeJustification(e.target.value)}
+                                            placeholder="Short reason (optional)"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button type="button" variant={recording ? "destructive" : "default"} onClick={recording ? stopRecording : startRecording}>
+                                        {recording ? "Stop Recording" : "Start Recording"}
+                                    </Button>
+                                    <Button type="button" variant="outline" onClick={submitVoiceIntake}>
+                                        Submit Voice Request
+                                    </Button>
+                                    {audioPreviewUrl && (
+                                        <audio controls src={audioPreviewUrl} className="ml-2 h-8" />
+                                    )}
+                                    {ttsAudioUrl && (
+                                        <audio controls src={ttsAudioUrl} className="ml-2 h-8" />
+                                    )}
+                                </div>
+
+                                {intakeStatus && (
+                                    <div className="text-xs text-muted-foreground">{intakeStatus}</div>
+                                )}
+
+                                {(intakeTranscript || intakeExtraction) && (
+                                    <div className="grid md:grid-cols-2 gap-4">
+                                        <div className="bg-muted/30 rounded-lg p-3 text-xs">
+                                            <p className="text-muted-foreground mb-2">Transcript</p>
+                                            <p className="whitespace-pre-line">{intakeTranscript || "—"}</p>
+                                        </div>
+                                        <div className="bg-muted/30 rounded-lg p-3 text-xs">
+                                            <p className="text-muted-foreground mb-2">Extracted Fields</p>
+                                            <pre className="whitespace-pre-wrap">{JSON.stringify(intakeExtraction || {}, null, 2)}</pre>
+                                        </div>
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+
                     {error && (
                         <Alert variant="destructive" className="mb-8">
                             <AlertCircle className="h-4 w-4" />

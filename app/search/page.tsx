@@ -20,7 +20,9 @@ export default function SearchPage() {
     const [searchTerm, setSearchTerm] = useState("")
     const [loading, setLoading] = useState(false)
     const [results, setResults] = useState<any[] | null>(null)
+    const [ragResults, setRagResults] = useState<any[] | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const [mode, setMode] = useState<"status" | "semantic">("status")
 
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -29,12 +31,14 @@ export default function SearchPage() {
         setLoading(true)
         setError(null)
         setResults(null)
+        setRagResults(null)
 
         try {
-            // Public search query - select limited fields only
-            const { data, error } = await supabase
-                .from("cases")
-                .select(`
+            if (mode === "status") {
+                // Public search query - select limited fields only
+                const { data, error } = await supabase
+                    .from("cases")
+                    .select(`
           case_number,
           title,
           status,
@@ -46,11 +50,21 @@ export default function SearchPage() {
             courtroom
           )
         `)
-                .ilike('case_number', `%${searchTerm}%`)
-                .limit(5) // Limit results for public safety
+                    .ilike('case_number', `%${searchTerm}%`)
+                    .limit(5) // Limit results for public safety
 
-            if (error) throw error
-            setResults(data)
+                if (error) throw error
+                setResults(data)
+            } else {
+                const res = await fetch("/api/rag/search", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ query: searchTerm, topK: 5 }),
+                })
+                const data = await res.json()
+                if (!res.ok) throw new Error(data?.error || "RAG search failed")
+                setRagResults(data?.results || [])
+            }
         } catch (err: any) {
             console.error(err)
             setError("An error occurred while searching. Please try again.")
@@ -84,6 +98,25 @@ export default function SearchPage() {
                             Access public records, check hearing dates, and track case status transparently.
                         </p>
 
+                        <div className="flex items-center justify-center gap-3 pt-2">
+                            <Button
+                                type="button"
+                                variant={mode === "status" ? "default" : "outline"}
+                                onClick={() => setMode("status")}
+                                className="rounded-full"
+                            >
+                                Case Status
+                            </Button>
+                            <Button
+                                type="button"
+                                variant={mode === "semantic" ? "default" : "outline"}
+                                onClick={() => setMode("semantic")}
+                                className="rounded-full"
+                            >
+                                Semantic Search
+                            </Button>
+                        </div>
+
                         {/* Search Box */}
                         <form onSubmit={handleSearch} className="relative max-w-lg mx-auto mt-8 group">
                             <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-accent/20 rounded-full blur-xl opacity-20 group-hover:opacity-40 transition-opacity" />
@@ -92,7 +125,7 @@ export default function SearchPage() {
                                 <Input
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder="Enter Case Number (e.g. CIV-2024-1234)"
+                                    placeholder={mode === "status" ? "Enter Case Number (e.g. CIV-2024-1234)" : "Describe the legal issue or case topic"}
                                     className="bg-transparent border-0 focus-visible:ring-0 text-base h-12 placeholder:text-muted-foreground/50"
                                 />
                                 <Button
@@ -118,7 +151,7 @@ export default function SearchPage() {
                         </Alert>
                     )}
 
-                    {results && results.length === 0 && (
+                    {mode === "status" && results && results.length === 0 && (
                         <div className="text-center py-12 border border-dashed border-border rounded-xl bg-card/30">
                             <Scale className="w-12 h-12 mx-auto text-muted-foreground mb-4 opacity-50" />
                             <h3 className="text-xl font-medium">No Cases Found</h3>
@@ -126,7 +159,7 @@ export default function SearchPage() {
                         </div>
                     )}
 
-                    {results && results.length > 0 && (
+                    {mode === "status" && results && results.length > 0 && (
                         <div className="space-y-6">
                             <h2 className="text-sm font-mono tracking-wider text-muted-foreground mb-4">SEARCH RESULTS ({results.length})</h2>
                             {results.map((c: any, i) => (
@@ -172,6 +205,56 @@ export default function SearchPage() {
                                                 ) : (
                                                     <p className="text-sm text-muted-foreground italic">No upcoming hearings scheduled.</p>
                                                 )}
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                </motion.div>
+                            ))}
+                        </div>
+                    )}
+
+                    {mode === "semantic" && ragResults && ragResults.length === 0 && (
+                        <div className="text-center py-12 border border-dashed border-border rounded-xl bg-card/30">
+                            <Scale className="w-12 h-12 mx-auto text-muted-foreground mb-4 opacity-50" />
+                            <h3 className="text-xl font-medium">No Matches</h3>
+                            <p className="text-muted-foreground">No semantic matches for "{searchTerm}".</p>
+                        </div>
+                    )}
+
+                    {mode === "semantic" && ragResults && ragResults.length > 0 && (
+                        <div className="space-y-6">
+                            <h2 className="text-sm font-mono tracking-wider text-muted-foreground mb-4">SEMANTIC RESULTS ({ragResults.length})</h2>
+                            {ragResults.map((r: any, i) => (
+                                <motion.div
+                                    key={r.id || i}
+                                    initial={{ opacity: 0, y: 10 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: i * 0.1 }}
+                                >
+                                    <Card className="hover:border-primary/50 transition-colors duration-300">
+                                        <CardHeader className="flex flex-row items-center justify-between pb-2">
+                                            <div className="space-y-1">
+                                                <CardTitle className="font-mono text-lg">{r.citation || r.caseId}</CardTitle>
+                                                <CardDescription>{r.caseName}</CardDescription>
+                                            </div>
+                                            <Badge variant="secondary" className="uppercase text-xs tracking-widest">
+                                                Score {Number(r.score).toFixed(2)}
+                                            </Badge>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="grid md:grid-cols-2 gap-6">
+                                                <div>
+                                                    <h4 className="text-sm font-medium text-muted-foreground mb-2">Court</h4>
+                                                    <p className="font-medium">{r.court || "Unknown"}</p>
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-sm font-medium text-muted-foreground mb-2">Decision Date</h4>
+                                                    <p className="font-mono">{r.decisionDate || "Unknown"}</p>
+                                                </div>
+                                            </div>
+                                            <div className="mt-6 pt-6 border-t border-border/50">
+                                                <h4 className="text-sm font-medium mb-3">Matched Passage</h4>
+                                                <p className="text-sm text-muted-foreground line-clamp-6 whitespace-pre-line">{r.text}</p>
                                             </div>
                                         </CardContent>
                                     </Card>

@@ -97,6 +97,15 @@ CREATE TABLE public.hearings (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Case Lawyers: Link cases to lawyers for accurate filtering/conflict checks
+CREATE TABLE public.case_lawyers (
+    case_id UUID REFERENCES public.cases(id) ON DELETE CASCADE,
+    lawyer_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    role TEXT, -- e.g., 'lead', 'co-counsel'
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY (case_id, lawyer_id)
+);
+
 -- Constraints: For scheduling engine (Availability)
 CREATE TABLE public.schedule_constraints (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -118,6 +127,7 @@ ALTER TABLE public.judge_metrics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hearings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.case_lawyers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedule_constraints ENABLE ROW LEVEL SECURITY;
 
 -- Helper Function: Check user role
@@ -141,7 +151,8 @@ CREATE POLICY "Court staff view colleagues" ON public.users FOR SELECT USING (
 );
 -- Allow new registered users to insert their profile (via trigger or client)
 CREATE POLICY "Users can update own profile" ON public.users FOR UPDATE USING (auth.uid() = id);
-CREATE POLICY "Service role manages users" ON public.users FOR ALL USING (public.get_user_role() = 'admin');
+CREATE POLICY "Users can insert own profile" ON public.users FOR INSERT WITH CHECK (auth.uid() = id);
+CREATE POLICY "Service role manages users" ON public.users FOR ALL USING (auth.role() = 'service_role');
 
 -- POLICIES: JUDGE METRICS
 CREATE POLICY "Judges can view own metrics" ON public.judge_metrics FOR SELECT USING (auth.uid() = judge_id);
@@ -159,6 +170,17 @@ CREATE POLICY "Clerks and Admins can create/edit cases" ON public.cases FOR ALL 
 -- POLICIES: HEARINGS
 CREATE POLICY "Hearings are public" ON public.hearings FOR SELECT USING (true);
 CREATE POLICY "Clerks and Admins manage hearings" ON public.hearings FOR ALL USING (public.get_user_role() IN ('clerk', 'admin'));
+
+-- POLICIES: CASE LAWYERS
+CREATE POLICY "Case lawyers are viewable by staff" ON public.case_lawyers FOR SELECT USING (
+    public.get_user_role() IN ('judge', 'clerk', 'admin')
+);
+CREATE POLICY "Lawyers view own case links" ON public.case_lawyers FOR SELECT USING (
+    lawyer_id = auth.uid()
+);
+CREATE POLICY "Clerks and Admins manage case lawyers" ON public.case_lawyers FOR ALL USING (
+    public.get_user_role() IN ('clerk', 'admin')
+);
 
 -- -----------------------------------------------------------------------------
 -- 4. TRIGGERS & AUTOMATION

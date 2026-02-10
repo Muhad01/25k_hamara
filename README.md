@@ -18,6 +18,7 @@ Judicial systems face massive case backlogs from inefficient scheduling that ign
 
 ### 2. Comprehensive Case Management System (11 Points)
 - Case filing and registration with metadata: type, jurisdiction, parties, filing date.
+- Case-lawyer associations tracked for conflict checks and scheduling filters.
 - Complexity score (1-10), urgency classification (Habeas Corpus, Bail, Injunction, Regular), public interest score.
 - Connected cases and required hearing duration estimate.
 - Case lifecycle tracking: Filed → Admitted → Listed → Hearing → Reserved → Judgment → Archived with status history and adjournment tracking.

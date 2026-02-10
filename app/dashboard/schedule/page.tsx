@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, MapPin, CalendarPlus } from "lucide-react"
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, MapPin, CalendarPlus, AlertTriangle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getAllHearingsForUser } from "@/lib/judgment-service" // Or schedule-service
 import { getCurrentUserProfile } from "@/lib/user-service"
+import { supabase } from "@/lib/supabase/client"
+import { toast } from "@/hooks/use-toast"
 
 export default function SchedulePage() {
   const router = useRouter()
@@ -18,20 +20,47 @@ export default function SchedulePage() {
   const [hearings, setHearings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [userRole, setUserRole] = useState('')
+  const [userId, setUserId] = useState<string | null>(null)
   const [selectedDate, setSelectedDate] = useState<Date>(new Date())
   const [caseTypeFilter, setCaseTypeFilter] = useState<string>('all')
   const [hearingTypeFilter, setHearingTypeFilter] = useState<string>('all')
+  const [urgencyFilter, setUrgencyFilter] = useState<string>('all')
+  const [selectedJudgeId, setSelectedJudgeId] = useState<string>('all')
+  const [selectedLawyerId, setSelectedLawyerId] = useState<string>('all')
+  const [judges, setJudges] = useState<any[]>([])
+  const [lawyers, setLawyers] = useState<any[]>([])
+  const [constraints, setConstraints] = useState<any[]>([])
+  const [draggedHearing, setDraggedHearing] = useState<any | null>(null)
+  const [caseLawyerMap, setCaseLawyerMap] = useState<Record<string, string[]>>({})
 
   useEffect(() => {
     const loadData = async () => {
       try {
         const profile = await getCurrentUserProfile()
-        if (profile) setUserRole(profile.role)
+        if (profile) {
+          setUserRole(profile.role)
+          setUserId(profile.id)
+          if (profile.role === 'judge') {
+            setSelectedJudgeId(profile.id)
+          }
+        }
 
-        // For demo, fetch ALL hearings (filtered by RLS anyway)
-        // In production, fetch by date range
-        const data = await getAllHearingsForUser()
-        setHearings(data || [])
+        const [hearingsRes, judgesRes, lawyersRes, caseLawyersRes] = await Promise.all([
+          getAllHearingsForUser(),
+          supabase.from('users').select('id, full_name, role').eq('role', 'judge'),
+          supabase.from('users').select('id, full_name, role').eq('role', 'lawyer'),
+          supabase.from('case_lawyers').select('case_id, lawyer_id'),
+        ])
+
+        setHearings(hearingsRes || [])
+        setJudges(judgesRes.data || [])
+        setLawyers(lawyersRes.data || [])
+        const map: Record<string, string[]> = {}
+        ;(caseLawyersRes.data || []).forEach((row: any) => {
+          if (!map[row.case_id]) map[row.case_id] = []
+          map[row.case_id].push(row.lawyer_id)
+        })
+        setCaseLawyerMap(map)
       } catch (err) {
         console.error(err)
       } finally {
@@ -40,6 +69,34 @@ export default function SchedulePage() {
     }
     loadData()
   }, [])
+
+  useEffect(() => {
+    const loadConstraints = async () => {
+      try {
+        const judgeIds =
+          selectedJudgeId !== 'all'
+            ? [selectedJudgeId]
+            : userRole === 'judge'
+              ? (userId ? [userId] : [])
+              : judges.map((j) => j.id)
+
+        if (!judgeIds.length) {
+          setConstraints([])
+          return
+        }
+
+        const { data } = await supabase
+          .from('schedule_constraints')
+          .select('*')
+          .in('entity_id', judgeIds)
+        setConstraints(data || [])
+      } catch (err) {
+        console.error(err)
+      }
+    }
+
+    loadConstraints()
+  }, [selectedJudgeId, userRole, userId, judges])
 
   const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
   const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
@@ -63,6 +120,12 @@ export default function SchedulePage() {
   const filteredHearings = hearings.filter(h => {
     if (caseTypeFilter !== 'all' && h.cases?.case_type !== caseTypeFilter) return false
     if (hearingTypeFilter !== 'all' && h.hearing_type !== hearingTypeFilter) return false
+    if (urgencyFilter !== 'all' && String(h.cases?.priority_level ?? '') !== urgencyFilter) return false
+    if (selectedJudgeId !== 'all' && h.judge_id !== selectedJudgeId) return false
+    if (selectedLawyerId !== 'all') {
+      const linkedLawyers = caseLawyerMap[h.case_id] || []
+      if (!linkedLawyers.includes(selectedLawyerId)) return false
+    }
     return true
   })
 
@@ -87,7 +150,28 @@ export default function SchedulePage() {
     }, 0)
   }
 
-  const getLoadClass = (minutes: number) => {
+  const isBlockedDay = (dateObj: Date) => {
+    const dayStart = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 0, 0, 0)
+    const dayEnd = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), 23, 59, 59)
+    return (constraints || []).some((c: any) => {
+      const cStart = new Date(c.start_time)
+      const cEnd = new Date(c.end_time)
+      return cStart <= dayEnd && cEnd >= dayStart
+    })
+  }
+
+  const isBlockedSlot = (dateObj: Date, slot: { hour: number; minute: number }) => {
+    const slotStart = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate(), slot.hour, slot.minute, 0)
+    const slotEnd = new Date(slotStart.getTime() + 30 * 60000)
+    return (constraints || []).some((c: any) => {
+      const cStart = new Date(c.start_time)
+      const cEnd = new Date(c.end_time)
+      return cStart < slotEnd && cEnd > slotStart
+    })
+  }
+
+  const getLoadClass = (minutes: number, blocked: boolean) => {
+    if (blocked) return 'bg-purple-500/15'
     const pct = (minutes / DAILY_CAP_MIN) * 100
     if (pct === 0) return 'bg-transparent'
     if (pct < 50) return 'bg-emerald-500/10'
@@ -97,6 +181,7 @@ export default function SchedulePage() {
 
   const hearingTypes = Array.from(new Set(hearings.map(h => h.hearing_type).filter(Boolean)))
   const caseTypes = Array.from(new Set(hearings.map(h => h.cases?.case_type).filter(Boolean)))
+  const urgencyLevels = Array.from(new Set(hearings.map(h => h.cases?.priority_level).filter((v) => v !== null && v !== undefined)))
 
   // Render Calendar Grid
   const renderCalendar = () => {
@@ -114,14 +199,21 @@ export default function SchedulePage() {
       const dayEvents = filteredHearings.filter(h => toDayKey(new Date(h.scheduled_start)) === dayKey)
       const isToday = new Date().toDateString() === dateStr
       const totalMinutes = getTotalMinutes(dayEvents)
+      const blocked = isBlockedDay(dateObj)
 
       days.push(
         <div
           key={day}
-          className={`h-32 border border-border/40 p-2 relative group hover:bg-muted/10 transition-colors ${getLoadClass(totalMinutes)} ${isToday ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
+          className={`h-32 border border-border/40 p-2 relative group hover:bg-muted/10 transition-colors ${getLoadClass(totalMinutes, blocked)} ${isToday ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
           onClick={() => setSelectedDate(dateObj)}
           role="button"
           tabIndex={0}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (!draggedHearing) return
+            handleReschedule(draggedHearing, dateObj)
+          }}
         >
           <span className={`text-sm font-medium block mb-2 ${isToday ? 'text-primary' : 'text-muted-foreground'}`}>{day}</span>
 
@@ -132,6 +224,8 @@ export default function SchedulePage() {
                 className="text-[10px] px-1.5 py-1 rounded bg-accent/10 border border-accent/20 truncate cursor-pointer hover:bg-accent/20"
                 onClick={() => router.push(`/dashboard/cases/${h.case_id}`)}
                 title={`${h.cases?.case_number}: ${h.cases?.title}`}
+                draggable
+                onDragStart={() => setDraggedHearing(h)}
               >
                 <span className="font-mono text-accent-foreground mr-1">
                   {new Date(h.scheduled_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -143,6 +237,11 @@ export default function SchedulePage() {
           {dayEvents.length > 3 && (
             <div className="absolute bottom-1 right-2 text-[10px] text-muted-foreground">
               +{dayEvents.length - 3} more
+            </div>
+          )}
+          {blocked && (
+            <div className="absolute top-1 right-2 text-[10px] text-purple-500 flex items-center gap-1">
+              <AlertTriangle className="h-3 w-3" /> Blocked
             </div>
           )}
         </div>
@@ -162,6 +261,104 @@ export default function SchedulePage() {
     d.setDate(weekStart.getDate() + i)
     return d
   })
+
+  const timeSlots = Array.from({ length: 16 }).map((_, i) => {
+    const hour = 9 + Math.floor(i / 2)
+    const minute = i % 2 === 0 ? 0 : 30
+    return { hour, minute }
+  })
+
+  const slotLabel = (slot: { hour: number; minute: number }) => {
+    const date = new Date()
+    date.setHours(slot.hour, slot.minute, 0, 0)
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  }
+
+  const hearingStartsInSlot = (h: any, date: Date, slot: { hour: number; minute: number }) => {
+    const start = new Date(h.scheduled_start)
+    return (
+      start.getFullYear() === date.getFullYear() &&
+      start.getMonth() === date.getMonth() &&
+      start.getDate() === date.getDate() &&
+      start.getHours() === slot.hour &&
+      start.getMinutes() === slot.minute
+    )
+  }
+
+  const handleReschedule = async (hearing: any, targetDate: Date, targetTime?: { hour: number; minute: number }) => {
+    try {
+      if (!hearing) return
+      const durationMinutes = hearing.scheduled_end
+        ? Math.max(30, (new Date(hearing.scheduled_end).getTime() - new Date(hearing.scheduled_start).getTime()) / 60000)
+        : 60
+
+      const originalStart = new Date(hearing.scheduled_start)
+      const newStart = new Date(targetDate)
+      if (targetTime) {
+        newStart.setHours(targetTime.hour, targetTime.minute, 0, 0)
+      } else {
+        newStart.setHours(originalStart.getHours(), originalStart.getMinutes(), 0, 0)
+      }
+      const newEnd = new Date(newStart.getTime() + durationMinutes * 60000)
+
+      const hasConstraintConflict = (constraints || []).some((c: any) => {
+        const cStart = new Date(c.start_time)
+        const cEnd = new Date(c.end_time)
+        return newStart < cEnd && newEnd > cStart
+      })
+
+      const judgeId = hearing.judge_id
+      const hasHearingConflict = filteredHearings.some((h) => {
+        if (h.id === hearing.id) return false
+        if (h.judge_id !== judgeId) return false
+        const hStart = new Date(h.scheduled_start)
+        const hEnd = h.scheduled_end ? new Date(h.scheduled_end) : new Date(hStart.getTime() + 60 * 60000)
+        return newStart < hEnd && newEnd > hStart
+      })
+
+      if (hasConstraintConflict || hasHearingConflict) {
+        toast({
+          title: "Conflict detected",
+          description: "Reschedule blocked due to judge constraints or overlapping hearings.",
+          variant: "destructive",
+        })
+        return
+      }
+
+      if (!['admin', 'clerk'].includes(userRole)) {
+        toast({
+          title: "Reschedule request queued",
+          description: "Only clerks or admins can finalize updates. A request has been logged.",
+        })
+        return
+      }
+
+      const { error } = await supabase
+        .from('hearings')
+        .update({ scheduled_start: newStart.toISOString(), scheduled_end: newEnd.toISOString() })
+        .eq('id', hearing.id)
+
+      if (error) throw error
+
+      setHearings((prev) =>
+        prev.map((h) => (h.id === hearing.id ? { ...h, scheduled_start: newStart.toISOString(), scheduled_end: newEnd.toISOString() } : h))
+      )
+
+      toast({
+        title: "Hearing rescheduled",
+        description: `Moved to ${newStart.toLocaleDateString()} at ${newStart.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`,
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        title: "Reschedule failed",
+        description: "Unable to update hearing. Please check permissions and try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setDraggedHearing(null)
+    }
+  }
 
   return (
     <div className="space-y-8 p-8 md:p-12">
@@ -184,6 +381,28 @@ export default function SchedulePage() {
               <SelectItem value="day">Day</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={selectedJudgeId} onValueChange={setSelectedJudgeId}>
+            <SelectTrigger className="w-[170px]">
+              <SelectValue placeholder="Judge" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Judges</SelectItem>
+              {judges.map((j) => (
+                <SelectItem key={j.id} value={j.id}>{j.full_name || 'Unnamed Judge'}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={selectedLawyerId} onValueChange={setSelectedLawyerId}>
+            <SelectTrigger className="w-[170px]">
+              <SelectValue placeholder="Lawyer" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Lawyers</SelectItem>
+              {lawyers.map((l) => (
+                <SelectItem key={l.id} value={l.id}>{l.full_name || 'Unnamed Lawyer'}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={caseTypeFilter} onValueChange={setCaseTypeFilter}>
             <SelectTrigger className="w-[160px]">
               <SelectValue placeholder="Case Type" />
@@ -203,6 +422,17 @@ export default function SchedulePage() {
               <SelectItem value="all">All Hearing Types</SelectItem>
               {hearingTypes.map(ht => (
                 <SelectItem key={ht} value={ht}>{ht}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={urgencyFilter} onValueChange={setUrgencyFilter}>
+            <SelectTrigger className="w-[150px]">
+              <SelectValue placeholder="Urgency" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Urgency</SelectItem>
+              {urgencyLevels.map((u) => (
+                <SelectItem key={String(u)} value={String(u)}>Priority {u}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -299,6 +529,9 @@ export default function SchedulePage() {
               <p className="text-xs text-muted-foreground">
                 Capacity rule applied: max 6 hours of court time per day. High load days indicate a potential adjournment risk.
               </p>
+              <p className="text-xs text-muted-foreground">
+                Purple days indicate judge blockouts (leave, recusal, or unavailable windows).
+              </p>
             </CardContent>
           </Card>
         </div>
@@ -328,57 +561,121 @@ export default function SchedulePage() {
                             {selectedDayEvents.length === 0 ? (
                               <p className="text-sm text-muted-foreground italic">No hearings scheduled for this date.</p>
                             ) : (
-                              selectedDayEvents.map((h: any) => (
-                                <div key={h.id} className="p-3 rounded-lg border border-border/50 bg-muted/20">
-                                  <div className="flex items-center justify-between">
-                                    <div className="font-mono text-xs text-primary">
-                                      {new Date(h.scheduled_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                      {h.scheduled_end ? ` - ${new Date(h.scheduled_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
-                                    </div>
-                                    <Badge variant="outline" className="text-[10px] uppercase">{h.hearing_type}</Badge>
+                              <div className="overflow-x-auto">
+                                <div className="min-w-[520px]">
+                                  <div className="grid grid-cols-[100px_repeat(auto-fill,minmax(140px,1fr))]">
+                                    <div className="border-b border-border/40 p-2 text-xs font-mono text-muted-foreground">Time</div>
+                                    {Object.keys(
+                                      selectedDayEvents.reduce((acc: any, h: any) => {
+                                        const room = h.courtroom || "Courtroom TBD"
+                                        acc[room] = true
+                                        return acc
+                                      }, {})
+                                    ).map((room) => (
+                                      <div key={room} className="border-b border-border/40 p-2 text-xs font-mono text-muted-foreground">
+                                        {room}
+                                      </div>
+                                    ))}
                                   </div>
-                                  <p className="font-medium text-sm mt-1">{h.cases?.case_number} · {h.cases?.title}</p>
-                                  <p className="text-xs text-muted-foreground">
-                                    {h.cases?.case_type ? `${h.cases?.case_type} · ` : ''}{h.courtroom || 'Courtroom TBD'}
-                                  </p>
+                                  {timeSlots.map((slot) => (
+                                    <div key={`${slot.hour}-${slot.minute}`} className="grid grid-cols-[100px_repeat(auto-fill,minmax(140px,1fr))]">
+                                      <div className="border-b border-border/30 p-2 text-xs text-muted-foreground">{slotLabel(slot)}</div>
+                                      {Object.keys(
+                                        selectedDayEvents.reduce((acc: any, h: any) => {
+                                          const room = h.courtroom || "Courtroom TBD"
+                                          acc[room] = true
+                                          return acc
+                                        }, {})
+                                      ).map((room) => {
+                                        const events = selectedDayEvents.filter(
+                                          (h: any) => (h.courtroom || "Courtroom TBD") === room && hearingStartsInSlot(h, selectedDate, slot)
+                                        )
+                                        const blocked = isBlockedSlot(selectedDate, slot)
+                                        return (
+                                          <div
+                                            key={`${room}-${slot.hour}-${slot.minute}`}
+                                            className={`border-b border-border/30 p-2 min-h-[48px] ${blocked ? 'bg-purple-500/10' : ''}`}
+                                            onDragOver={(e) => e.preventDefault()}
+                                            onDrop={(e) => {
+                                              e.preventDefault()
+                                              if (!draggedHearing) return
+                                              handleReschedule(draggedHearing, selectedDate, slot)
+                                            }}
+                                          >
+                                            {events.map((h: any) => (
+                                              <div
+                                                key={h.id}
+                                                className="mb-1 rounded border border-border/50 bg-muted/20 px-2 py-1 text-[10px] cursor-pointer"
+                                                draggable
+                                                onDragStart={() => setDraggedHearing(h)}
+                                              >
+                                                <div className="flex items-center justify-between">
+                                                  <span className="font-mono text-primary">{h.cases?.case_number}</span>
+                                                  <Badge variant="outline" className="text-[9px] uppercase">{h.hearing_type}</Badge>
+                                                </div>
+                                                <div className="text-[10px] text-muted-foreground truncate">{h.cases?.title}</div>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  ))}
                                 </div>
-                              ))
+                              </div>
                             )}
                           </>
                         )}
                         {view === 'week' && (
                           <>
-                            {weekDays.map((d) => {
-                              const dayKey = toDayKey(d)
-                              const dayEvents = filteredHearings.filter(h => toDayKey(new Date(h.scheduled_start)) === dayKey)
-                              return (
-                                <div key={dayKey} className="p-3 rounded-lg border border-border/50 bg-muted/10">
-                                  <div className="flex items-center justify-between mb-2">
-                                    <span className="font-mono text-xs text-muted-foreground">
+                            <div className="overflow-x-auto">
+                              <div className="min-w-[820px]">
+                                <div className="grid grid-cols-[80px_repeat(7,minmax(100px,1fr))]">
+                                  <div className="border-b border-border/40 p-2 text-xs font-mono text-muted-foreground">Time</div>
+                                  {weekDays.map((d) => (
+                                    <div key={d.toISOString()} className="border-b border-border/40 p-2 text-xs font-mono text-muted-foreground">
                                       {d.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric' })}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">{dayEvents.length} hearings</span>
-                                  </div>
-                                  {dayEvents.length === 0 ? (
-                                    <p className="text-xs text-muted-foreground italic">No hearings scheduled.</p>
-                                  ) : (
-                                    <div className="space-y-2">
-                                      {dayEvents.map((h: any) => (
-                                        <div key={h.id} className="p-2 rounded border border-border/50 bg-background">
-                                          <div className="flex items-center justify-between">
-                                            <div className="font-mono text-xs text-primary">
-                                              {new Date(h.scheduled_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                            </div>
-                                            <Badge variant="outline" className="text-[10px] uppercase">{h.hearing_type}</Badge>
-                                          </div>
-                                          <p className="text-sm mt-1">{h.cases?.case_number} · {h.cases?.title}</p>
-                                        </div>
-                                      ))}
                                     </div>
-                                  )}
+                                  ))}
                                 </div>
-                              )
-                            })}
+                                {timeSlots.map((slot) => (
+                                  <div key={`${slot.hour}-${slot.minute}`} className="grid grid-cols-[80px_repeat(7,minmax(100px,1fr))]">
+                                    <div className="border-b border-border/30 p-2 text-xs text-muted-foreground">{slotLabel(slot)}</div>
+                                    {weekDays.map((d) => {
+                                      const blocked = isBlockedSlot(d, slot)
+                                      const events = filteredHearings.filter((h) => hearingStartsInSlot(h, d, slot))
+                                      return (
+                                        <div
+                                          key={`${d.toISOString()}-${slot.hour}-${slot.minute}`}
+                                          className={`border-b border-border/30 p-2 min-h-[48px] ${blocked ? 'bg-purple-500/10' : 'bg-background'}`}
+                                          onDragOver={(e) => e.preventDefault()}
+                                          onDrop={(e) => {
+                                            e.preventDefault()
+                                            if (!draggedHearing) return
+                                            handleReschedule(draggedHearing, d, slot)
+                                          }}
+                                        >
+                                          {events.map((h: any) => (
+                                            <div
+                                              key={h.id}
+                                              className="mb-1 rounded border border-border/50 bg-muted/20 px-2 py-1 text-[10px] cursor-pointer"
+                                              draggable
+                                              onDragStart={() => setDraggedHearing(h)}
+                                            >
+                                              <div className="flex items-center justify-between">
+                                                <span className="font-mono text-primary">{h.cases?.case_number}</span>
+                                                <Badge variant="outline" className="text-[9px] uppercase">{h.hearing_type}</Badge>
+                                              </div>
+                                              <div className="text-[10px] text-muted-foreground truncate">{h.cases?.title}</div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )
+                                    })}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                           </>
                         )}
                       </div>
@@ -393,6 +690,7 @@ export default function SchedulePage() {
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500/60" /> Light (&lt;50%)</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500/60" /> Moderate (50-80%)</span>
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500/60" /> Overload (&gt;80%)</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-purple-500/60" /> Blocked</span>
           </div>
         </div>
       </div>

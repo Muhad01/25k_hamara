@@ -134,6 +134,21 @@ BEGIN
   (case2_id, judge_id, 'Courtroom 3A', 'trial', NOW() + INTERVAL '5 days', NOW() + INTERVAL '5 days 4 hours', NULL, 'scheduled'),
   (case3_id, judge_id, 'Chambers', 'motion', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day 1 hour', 'Adjourned', 'completed');
 
+  -- Link Lawyer to Cases
+  INSERT INTO public.case_lawyers (case_id, lawyer_id, role)
+  VALUES
+  (case1_id, lawyer_id, 'lead'),
+  (case2_id, lawyer_id, 'lead'),
+  (case3_id, lawyer_id, 'lead')
+  ON CONFLICT DO NOTHING;
+
+  -- Insert Schedule Constraints (Blocked slots)
+  INSERT INTO public.schedule_constraints (entity_id, constraint_type, reason, start_time, end_time)
+  VALUES
+  (judge_id, 'vacation', 'Judicial training', NOW() + INTERVAL '3 days 13 hours', NOW() + INTERVAL '3 days 16 hours'),
+  (judge_id, 'recusal', 'Recusal window', NOW() + INTERVAL '6 days 9 hours', NOW() + INTERVAL '6 days 11 hours')
+  ON CONFLICT DO NOTHING;
+
   -- Insert Documents
   INSERT INTO public.documents (case_id, uploader_id, file_name, file_url, file_type, document_category)
   VALUES

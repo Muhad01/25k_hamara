@@ -72,7 +72,7 @@ export async function getAllHearingsForUser() {
         .from('hearings')
         .select(`
             *,
-            cases (case_number, title, case_type, status, priority_level)
+            cases (case_number, title, case_type, status, priority_level, created_by, assigned_judge_id)
         `)
 
     // Filter based on role

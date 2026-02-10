@@ -258,6 +258,173 @@ export default function CaseDetailsPage() {
                                 </CardContent>
                             </Card>
 
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Case Metadata</CardTitle>
+                                </CardHeader>
+                                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Urgency</p>
+                                        <p className="font-medium">{caseData.urgency || "regular"}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Public Interest</p>
+                                        <p className="font-medium">{caseData.public_interest_score ?? 0}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Required Hearing</p>
+                                        <p className="font-medium">{caseData.required_hearing_minutes ?? 60} mins</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Current Stage</p>
+                                        <p className="font-medium">{caseData.current_stage || "filed"}</p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Jurisdiction</CardTitle>
+                                </CardHeader>
+                                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Division</p>
+                                        <p className="font-medium">{caseData.jurisdictions?.division || caseData.case_type || "Unknown"}</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Territory</p>
+                                        <p className="font-medium">{caseData.jurisdictions?.territory || "Not set"}</p>
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <p className="text-xs font-mono tracking-widest text-muted-foreground">Jurisdiction Name</p>
+                                        <p className="font-medium">{caseData.jurisdictions?.name || "Not assigned"}</p>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Status History</CardTitle>
+                                    <CardDescription>Filed → Admitted → Listed → Hearing → Reserved → Judgment → Archived</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    {caseData.case_status_history && caseData.case_status_history.length > 0 ? (
+                                        caseData.case_status_history.map((h: any) => (
+                                            <div key={h.id} className="border border-border/50 rounded-md p-3">
+                                                <p className="font-medium uppercase text-xs tracking-widest">{h.stage}</p>
+                                                <p className="text-xs text-muted-foreground">{new Date(h.changed_at).toLocaleString()}</p>
+                                                {h.status_note && <p className="text-xs text-muted-foreground mt-1">{h.status_note}</p>}
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">No status history recorded.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Connected Cases</CardTitle>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    {caseData.case_links && caseData.case_links.length > 0 ? (
+                                        caseData.case_links.map((l: any) => (
+                                            <div key={l.id} className="border border-border/50 rounded-md p-3">
+                                                <p className="font-medium">Related Case ID: {l.related_case_id}</p>
+                                                <p className="text-xs text-muted-foreground">{l.link_type || "related"}</p>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">No connected cases.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Parties</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-3 text-sm">
+                                        {caseData.case_parties && caseData.case_parties.length > 0 ? (
+                                            caseData.case_parties.map((p: any) => (
+                                                <div key={p.id} className="border border-border/50 rounded-md p-3">
+                                                    <p className="font-medium">{p.parties?.full_name || "Unknown Party"}</p>
+                                                    <p className="text-xs text-muted-foreground">{p.parties?.party_type || p.role}</p>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">No parties assigned.</p>
+                                        )}
+                                    </CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Lawyers</CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="space-y-3 text-sm">
+                                        {caseData.case_lawyers && caseData.case_lawyers.length > 0 ? (
+                                            caseData.case_lawyers.map((l: any) => (
+                                                <div key={l.id} className="border border-border/50 rounded-md p-3">
+                                                    <p className="font-medium">{l.lawyers?.full_name || "Unknown Lawyer"}</p>
+                                                    <p className="text-xs text-muted-foreground">{l.lawyers?.law_firms?.name || "No Firm"}</p>
+                                                    <p className="text-xs text-muted-foreground">Role: {l.role || "counsel"}</p>
+                                                    <div className="mt-2 text-xs text-muted-foreground">
+                                                        <p>Conflicts: {l.lawyers?.lawyer_conflicts?.length || 0}</p>
+                                                        <p>Unavailable slots: {l.lawyers?.lawyer_unavailability?.length || 0}</p>
+                                                    </div>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">No lawyers assigned.</p>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Transfers</CardTitle>
+                                        <CardDescription>Cross-court movement history</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-3 text-sm">
+                                        {caseData.case_transfers && caseData.case_transfers.length > 0 ? (
+                                            caseData.case_transfers.map((t: any) => (
+                                                <div key={t.id} className="border border-border/50 rounded-md p-3">
+                                                    <p className="font-medium">{t.from_court?.name || "Unknown"} → {t.to_court?.name || "Unknown"}</p>
+                                                    <p className="text-xs text-muted-foreground">{new Date(t.transferred_at).toLocaleString()}</p>
+                                                    <p className="text-xs text-muted-foreground mt-1">{t.reason || "No reason recorded"}</p>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">No transfers recorded.</p>
+                                        )}
+                                    </CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Appeals</CardTitle>
+                                        <CardDescription>Appellate tracking</CardDescription>
+                                    </CardHeader>
+                                    <CardContent className="space-y-3 text-sm">
+                                        {caseData.case_appeals && caseData.case_appeals.length > 0 ? (
+                                            caseData.case_appeals.map((a: any) => (
+                                                <div key={a.id} className="border border-border/50 rounded-md p-3">
+                                                    <p className="font-medium">{a.appellate_court?.name || "Unknown Court"}</p>
+                                                    <p className="text-xs text-muted-foreground">Status: {a.status || "filed"}</p>
+                                                    <p className="text-xs text-muted-foreground">{new Date(a.filed_at).toLocaleString()}</p>
+                                                </div>
+                                            ))
+                                        ) : (
+                                            <p className="text-sm text-muted-foreground">No appeals filed.</p>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                            </div>
+
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <InfoCard icon={User} label="Presiding Judge" value={caseData.assigned_judge?.full_name || "Unassigned"} />
                                 <InfoCard icon={Scale} label="Court" value={caseData.courts?.name || "Unknown Court"} />

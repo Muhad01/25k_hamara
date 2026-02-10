@@ -75,8 +75,51 @@ export async function getCaseDetails(id: string) {
         .select(`
             *,
             courts (name),
+            jurisdictions (name, division, territory),
             documents (*),
-            hearings (*)
+            hearings (*),
+            case_status_history (
+                id,
+                stage,
+                status_note,
+                changed_at,
+                changed_by
+            ),
+            case_links:case_links!case_links_case_id_fkey (
+                id,
+                link_type,
+                related_case_id,
+                created_at
+            ),
+            case_parties (
+                id,
+                role,
+                parties (id, full_name, party_type)
+            ),
+            case_lawyers (
+                id,
+                role,
+                lawyers (
+                    id,
+                    full_name,
+                    law_firms (id, name),
+                    lawyer_conflicts (id, conflict_type, details),
+                    lawyer_unavailability (id, start_time, end_time, reason)
+                )
+            ),
+            case_transfers (
+                id,
+                reason,
+                transferred_at,
+                from_court:courts!case_transfers_from_court_id_fkey (name),
+                to_court:courts!case_transfers_to_court_id_fkey (name)
+            ),
+            case_appeals (
+                id,
+                status,
+                filed_at,
+                appellate_court:courts!case_appeals_appellate_court_id_fkey (name)
+            )
         `)
         .eq('id', id)
         .single();

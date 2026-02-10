@@ -26,10 +26,10 @@ export function Footer() {
   }, [])
 
   return (
-    <footer className="relative">
+    <footer id="contact" className="relative">
       {/* Main CTA */}
       <motion.a
-        href="mailto:support@eduplatform.com"
+        href="mailto:justice-scheduling@example.org"
         data-cursor-hover
         className="relative block overflow-hidden"
         onMouseEnter={() => setIsHovered(true)}
@@ -53,7 +53,7 @@ export function Footer() {
               }}
               transition={{ duration: 0.3 }}
             >
-              Start Your <span className="italic">Journey</span>
+              Request <span className="italic">Access</span>
             </motion.h2>
 
             <motion.div
@@ -80,7 +80,7 @@ export function Footer() {
 
           {/* Links */}
           <div className="flex gap-8">
-            {["Login", "Sign Up", "Support"].map((link) => (
+            {["Policy", "Docs", "Contact"].map((link) => (
               <a
                 key={link}
                 href="#"

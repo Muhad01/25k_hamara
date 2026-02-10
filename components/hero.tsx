@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef } from "react"
+import Link from "next/link"
 import { motion, useScroll, useTransform } from "framer-motion"
 import { SentientSphere } from "./sentient-sphere"
 
@@ -15,7 +16,11 @@ export function Hero() {
   const scale = useTransform(scrollYProgress, [0, 0.5], [1, 0.8])
 
   return (
-    <section ref={containerRef} className="relative h-screen w-full overflow-hidden bg-background">
+    <section
+      id="overview"
+      ref={containerRef}
+      className="relative h-screen w-full overflow-hidden bg-background"
+    >
       {/* 3D Sphere Background */}
       <div className="absolute inset-0">
         <SentientSphere />
@@ -29,11 +34,11 @@ export function Hero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, delay: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
         >
-          <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-2">01 — EDUCATION</p>
+          <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-2">01 — JURISDICTION</p>
           <h2 className="font-sans text-4xl md:text-6xl lg:text-7xl font-light tracking-tight text-balance">
-            MANAGEMENT
+            DOCKET
             <br />
-            <span className="italic">SYSTEM</span>
+            <span className="italic">ALLOCATION</span>
           </h2>
         </motion.div>
 
@@ -44,15 +49,16 @@ export function Hero() {
           transition={{ duration: 0.8, delay: 0.6, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20"
         >
-          <motion.button
-            data-cursor-hover
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="relative px-8 py-4 border border-border rounded-full font-mono text-sm tracking-widest uppercase bg-transparent backdrop-blur-sm hover:bg-foreground hover:text-background transition-colors duration-500"
-          >
-            Get Started
-            <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#2563eb] rounded-full animate-pulse" />
-          </motion.button>
+          <Link href="/dashboard" data-cursor-hover>
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              className="relative px-8 py-4 border border-border rounded-full font-mono text-sm tracking-widest uppercase bg-transparent backdrop-blur-sm hover:bg-foreground hover:text-background transition-colors duration-500"
+            >
+              Launch Console
+              <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#2563eb] rounded-full animate-pulse" />
+            </motion.button>
+          </Link>
         </motion.div>
 
         {/* Bottom Right */}
@@ -62,11 +68,11 @@ export function Hero() {
           transition={{ duration: 1, delay: 0.4, ease: [0.25, 0.46, 0.45, 0.94] }}
           className="self-end text-right"
         >
-          <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-2">02 — PLATFORM</p>
+          <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-2">02 — FAIRNESS</p>
           <h2 className="font-sans text-4xl md:text-6xl lg:text-7xl font-light tracking-tight text-balance">
-            STUDENTS
+            TRANSPARENT
             <br />
-            <span className="italic">TEACHERS</span>
+            <span className="italic">SCHEDULING</span>
           </h2>
         </motion.div>
       </motion.div>

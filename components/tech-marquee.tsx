@@ -3,33 +3,33 @@
 import { motion } from "framer-motion"
 
 const techItems = [
-  "STUDENT PORTAL",
-  "GRADEBOOK",
-  "ATTENDANCE",
-  "ASSIGNMENTS",
-  "COURSES",
-  "SCHEDULING",
-  "ANALYTICS",
-  "MESSAGING",
-  "RESOURCES",
+  "JURISDICTION",
+  "DOCKET",
+  "HEARINGS",
+  "ADJOURNMENTS",
+  "RECUSAL",
+  "COURTROOMS",
   "CALENDAR",
-  "REPORTS",
-  "DASHBOARD",
+  "HEATMAP",
+  "CONFLICT GRAPH",
+  "AUDIT LOGS",
+  "OPENAPI",
+  "PKI",
 ]
 
 const concepts = [
-  "LEARNING",
-  "TEACHING",
-  "COLLABORATION",
-  "TRACKING",
-  "MANAGEMENT",
-  "COMMUNICATION",
-  "ASSESSMENT",
-  "PROGRESS",
-  "FEEDBACK",
-  "ENGAGEMENT",
-  "SUCCESS",
-  "GROWTH",
+  "FAIRNESS",
+  "TRANSPARENCY",
+  "EXPLAINABILITY",
+  "ACCOUNTABILITY",
+  "RESOURCE BALANCE",
+  "DELAY JUSTIFICATION",
+  "PUBLIC TRUST",
+  "COMPLIANCE",
+  "RESILIENCE",
+  "SECURITY",
+  "ACCESS CONTROL",
+  "RECOVERY",
 ]
 
 function MarqueeRow({ items, direction = "left" }: { items: string[]; direction?: "left" | "right" }) {
@@ -70,7 +70,7 @@ function MarqueeRow({ items, direction = "left" }: { items: string[]; direction?
 
 export function TechMarquee() {
   return (
-    <section className="relative py-24 overflow-hidden md:py-32">
+    <section id="capabilities" className="relative py-24 overflow-hidden md:py-32">
       {/* Section Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}

@@ -3,12 +3,12 @@
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { ThemeToggle } from "@/components/theme-toggle"
 
 const navLinks = [
-  { label: "Features", href: "#features" },
-  { label: "About", href: "#about" },
+  { label: "Overview", href: "#overview" },
+  { label: "Modules", href: "#modules" },
+  { label: "Explainability", href: "#explainability" },
   { label: "Contact", href: "#contact" },
 ]
 
@@ -16,8 +16,6 @@ export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
   const [lastScrollY, setLastScrollY] = useState(0)
-  const router = useRouter()
-
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY
@@ -72,7 +70,7 @@ export function Navbar() {
             }}
             className="group flex items-center gap-2"
           >
-            <span className="font-mono text-xs tracking-widest text-muted-foreground">EDUPLATFORM</span>
+            <span className="font-mono text-xs tracking-widest text-muted-foreground">COURT SCHEDULER</span>
             <span className="w-1.5 h-1.5 rounded-full bg-accent group-hover:scale-150 transition-transform duration-300" />
           </Link>
 
@@ -103,18 +101,18 @@ export function Navbar() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
               </span>
-              <span className="font-mono text-xs tracking-wider text-muted-foreground">LIVE NOW</span>
+              <span className="font-mono text-xs tracking-wider text-muted-foreground">SYSTEM READY</span>
             </div>
 
             {/* Sign In Button */}
-            <Link href="/login">
+            <Link href="/dashboard">
               <motion.button
                 data-cursor-hover
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="relative px-6 py-2.5 border border-border rounded-full font-mono text-xs tracking-widest uppercase bg-transparent backdrop-blur-sm hover:bg-foreground hover:text-background transition-colors duration-500"
               >
-                Sign In
+                Open Console
               </motion.button>
             </Link>
           </div>
@@ -178,8 +176,8 @@ export function Navbar() {
                 <ThemeToggle />
               </motion.div>
 
-              {/* Mobile Sign In Button */}
-              <Link href="/login" onClick={() => setIsMenuOpen(false)}>
+              {/* Mobile Console Button */}
+              <Link href="/dashboard" onClick={() => setIsMenuOpen(false)}>
                 <motion.button
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -187,7 +185,7 @@ export function Navbar() {
                   transition={{ delay: 0.35 }}
                   className="px-8 py-3 border border-border rounded-full font-mono text-sm tracking-widest uppercase bg-transparent hover:bg-foreground hover:text-background transition-colors duration-500 mt-4"
                 >
-                  Sign In
+                  Open Console
                 </motion.button>
               </Link>
 
@@ -201,7 +199,7 @@ export function Navbar() {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
                 </span>
-                <span className="font-mono text-xs tracking-wider text-muted-foreground">LIVE NOW</span>
+                <span className="font-mono text-xs tracking-wider text-muted-foreground">SYSTEM READY</span>
               </motion.div>
             </nav>
           </motion.div>

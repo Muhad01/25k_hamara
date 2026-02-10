@@ -7,28 +7,28 @@ import { motion, useMotionValue, useSpring } from "framer-motion"
 
 const projects = [
   {
-    title: "Student Dashboard",
-    tags: ["Analytics", "Progress", "Grades"],
+    title: "Case Registry & Lifecycle",
+    tags: ["Docket", "Jurisdiction", "Parties"],
     image: "/futuristic-data-dashboard-dark-minimal.jpg",
-    year: "2024",
+    year: "2026",
   },
   {
-    title: "Course Management",
-    tags: ["Content", "Scheduling", "Resources"],
+    title: "Constraint-Based Scheduling",
+    tags: ["Hearings", "Courtrooms", "Adjournments"],
     image: "/abstract-neural-network-visualization-dark-theme.jpg",
-    year: "2024",
+    year: "2026",
   },
   {
-    title: "Assignment System",
-    tags: ["Submissions", "Grading", "Feedback"],
+    title: "Conflict Resolution Panel",
+    tags: ["Explainability", "Overrides", "Audit"],
     image: "/abstract-memory-storage-visualization.jpg",
-    year: "2024",
+    year: "2026",
   },
   {
-    title: "Communication Hub",
-    tags: ["Messaging", "Announcements", "Forums"],
+    title: "Transparency Dashboard",
+    tags: ["Delays", "Justifications", "Public Trust"],
     image: "/sound-wave-visualization-dark-theme.jpg",
-    year: "2024",
+    year: "2026",
   },
 ]
 
@@ -51,7 +51,7 @@ export function Works() {
   }
 
   return (
-    <section className="relative py-32 px-8 md:px-12 md:py-24">
+    <section id="modules" className="relative py-32 px-8 md:px-12 md:py-24">
       {/* Section Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -60,8 +60,8 @@ export function Works() {
         transition={{ duration: 0.8 }}
         className="mb-24"
       >
-        <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-4">04 — FEATURES</p>
-        <h2 className="font-sans text-3xl md:text-5xl font-light italic">Platform Capabilities</h2>
+        <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-4">04 — MODULES</p>
+        <h2 className="font-sans text-3xl md:text-5xl font-light italic">Core System Modules</h2>
       </motion.div>
 
       {/* Projects List */}

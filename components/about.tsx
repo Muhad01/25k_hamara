@@ -4,11 +4,11 @@ import { useRef } from "react"
 import { motion, useScroll, useTransform, useSpring } from "framer-motion"
 
 const statements = [
-  "Streamline education management with intelligent systems.",
-  "Empower teachers and students with seamless workflows.",
-  "Track progress, manage courses, and enhance learning.",
-  "Real-time collaboration for modern education.",
-  "Secure, scalable, and designed for growth.",
+  "Optimize hearing allocation across jurisdictional boundaries.",
+  "Balance judge expertise, workload, and recusal constraints.",
+  "Explain every scheduling decision with clear justifications.",
+  "Surface adjournment risks and delay triggers early.",
+  "Transparency-first scheduling with auditable outcomes.",
 ]
 
 export function About() {
@@ -22,7 +22,7 @@ export function About() {
   const smoothX = useSpring(x, { stiffness: 100, damping: 30 })
 
   return (
-    <section ref={containerRef} className="relative py-32 overflow-hidden md:py-0">
+    <section id="explainability" ref={containerRef} className="relative py-32 overflow-hidden md:py-0">
       {/* Section Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -31,8 +31,8 @@ export function About() {
         transition={{ duration: 0.8 }}
         className="px-8 md:px-12 mb-0 py-20"
       >
-        <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-4">03 — PLATFORM</p>
-        <h2 className="font-sans text-3xl md:text-5xl font-light italic">Why Choose Us</h2>
+        <p className="font-mono text-xs tracking-[0.3em] text-muted-foreground mb-4">03 — EXPLAINABILITY</p>
+        <h2 className="font-sans text-3xl md:text-5xl font-light italic">Fairness You Can Audit</h2>
       </motion.div>
 
       {/* Horizontal Scroll Container */}

@@ -17,9 +17,10 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "AI-Native Product Builder | Portfolio",
-  description: "System Architect & Interface Designer crafting intelligent digital experiences",
-    generator: 'v0.app'
+  title: "Algorithmic Court Scheduling Console",
+  description:
+    "Intelligent court case scheduling with fairness, transparency, and explainable conflict resolution.",
+  generator: "v0.app",
 }
 
 export const viewport: Viewport = {

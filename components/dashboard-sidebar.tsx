@@ -5,8 +5,10 @@ import { motion, AnimatePresence } from "framer-motion"
 import {
     LayoutDashboard,
     FileText,
-    Briefcase,
-    MessageSquare,
+    CalendarDays,
+    AlertTriangle,
+    ShieldCheck,
+    Users,
     ChevronLeft,
     ChevronRight,
 } from "lucide-react"
@@ -17,24 +19,34 @@ import { ThemeToggle } from "@/components/theme-toggle"
 
 const menuItems = [
     {
-        label: "Dashboard",
+        label: "Overview",
         icon: LayoutDashboard,
         href: "/dashboard",
     },
     {
-        label: "Resume Analysis",
+        label: "Docket",
         icon: FileText,
-        href: "/dashboard/resume-analysis",
+        href: "/dashboard/docket",
     },
     {
-        label: "Job Discovery",
-        icon: Briefcase,
-        href: "/dashboard/job",
+        label: "Scheduling",
+        icon: CalendarDays,
+        href: "/dashboard/schedule",
     },
     {
-        label: "Interview Prep",
-        icon: MessageSquare,
-        href: "/dashboard/interview-prep",
+        label: "Conflicts",
+        icon: AlertTriangle,
+        href: "/dashboard/conflicts",
+    },
+    {
+        label: "Transparency",
+        icon: ShieldCheck,
+        href: "/dashboard/transparency",
+    },
+    {
+        label: "Judges",
+        icon: Users,
+        href: "/dashboard/judges",
     },
 ]
 
@@ -161,8 +173,8 @@ export function DashboardSidebar() {
                             isCollapsed && "justify-center"
                         )}
                     >
-                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
-                            <span className="font-mono text-xs font-bold">D</span>
+                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-sky-500 flex items-center justify-center">
+                            <span className="font-mono text-xs font-bold">CA</span>
                         </div>
                         <AnimatePresence mode="wait">
                             {!isCollapsed && (
@@ -173,9 +185,9 @@ export function DashboardSidebar() {
                                     transition={{ duration: 0.2 }}
                                     className="overflow-hidden"
                                 >
-                                    <p className="font-mono text-xs font-medium">Daniel Lewis</p>
+                                    <p className="font-mono text-xs font-medium">Court Admin</p>
                                     <p className="font-mono text-[10px] text-muted-foreground">
-                                        @daniellewis02
+                                        Scheduling Console
                                     </p>
                                 </motion.div>
                             )}

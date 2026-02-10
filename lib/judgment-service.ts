@@ -42,20 +42,20 @@ export async function getMyPendingCases() {
 
     let query = supabase
         .from('cases')
-        .select('id, case_number, title, assigned_judge_id') // Added assigned_judge_id to check
+        .select('id, case_number, title, assigned_judge_id, status')
+        // Treat any non-closed case as “pending” for judgment purposes.
         .neq('status', 'closed');
-
-    // Filter: If NOT admin, only show cases assigned to this user
-    if (profile.role !== 'admin') {
-        query = query.eq('assigned_judge_id', profile.id);
-    }
 
     const { data, error } = await query;
 
     if (error) throw error;
 
     // Debug info
-    console.log(`Fetched ${data?.length} pending cases for role ${profile.role}`);
+    console.log(`Fetched ${data?.length} eligible cases for judgment`, {
+        userId: profile.id,
+        role: profile.role,
+        sample: data?.[0]
+    });
 
     return data;
 }

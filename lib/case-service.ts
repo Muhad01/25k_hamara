@@ -16,6 +16,41 @@ export interface Case {
     created_by?: string;
 }
 
+async function attachJudgeInfo<T extends { assigned_judge_id?: string | null }>(cases: T[]) {
+    const judgeIds = Array.from(
+        new Set(
+            cases
+                .map(c => c.assigned_judge_id)
+                .filter((id): id is string => !!id)
+        )
+    );
+
+    if (judgeIds.length === 0) {
+        return cases;
+    }
+
+    const { data: judges, error: judgesError } = await supabase
+        .from('users')
+        .select('id, full_name')
+        .in('id', judgeIds);
+
+    if (judgesError || !judges) {
+        console.error("attachJudgeInfo: Failed to fetch judges:", judgesError);
+        return cases;
+    }
+
+    const judgeMap = Object.fromEntries(
+        judges.map(j => [j.id, j.full_name as string | null])
+    );
+
+    return cases.map(c => ({
+        ...c,
+        assigned_judge: judgeMap[c.assigned_judge_id ?? ""]
+            ? { full_name: judgeMap[c.assigned_judge_id as string] }
+            : undefined
+    }));
+}
+
 export async function getCases() {
     const profile = await getCurrentUserProfile();
     if (!profile) throw new Error('Unauthorized');
@@ -25,13 +60,13 @@ export async function getCases() {
         .from('cases')
         .select(`
       *,
-      courts (name),
-      assigned_judge:users!assigned_judge_id (full_name)
+      courts (name)
     `)
         .order('filing_date', { ascending: false });
 
     if (error) throw error;
-    return data;
+    const baseCases = data || [];
+    return attachJudgeInfo(baseCases);
 }
 
 export async function getCaseDetails(id: string) {
@@ -40,7 +75,6 @@ export async function getCaseDetails(id: string) {
         .select(`
             *,
             courts (name),
-            assigned_judge:users!assigned_judge_id (full_name, id),
             documents (*),
             hearings (*)
         `)
@@ -48,7 +82,10 @@ export async function getCaseDetails(id: string) {
         .single();
 
     if (error) throw error;
-    return data;
+    if (!data) return data;
+
+    const [enriched] = await attachJudgeInfo([data]);
+    return enriched || data;
 }
 
 export async function createCase(caseData: Partial<Case>) {

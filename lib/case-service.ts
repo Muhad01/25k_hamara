@@ -75,8 +75,22 @@ export async function getCaseDetails(id: string) {
         .select(`
             *,
             courts (name),
+            jurisdictions (name, division, territory),
             documents (*),
-            hearings (*)
+            hearings (*),
+            case_transfers (
+                id,
+                reason,
+                transferred_at,
+                from_court:courts!case_transfers_from_court_id_fkey (name),
+                to_court:courts!case_transfers_to_court_id_fkey (name)
+            ),
+            case_appeals (
+                id,
+                status,
+                filed_at,
+                appellate_court:courts!case_appeals_appellate_court_id_fkey (name)
+            )
         `)
         .eq('id', id)
         .single();

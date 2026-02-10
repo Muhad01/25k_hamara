@@ -23,6 +23,25 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { getCaseDetails } from "@/lib/case-service"
 
+function buildFeaturePayload(caseData: any) {
+    const text = `${caseData?.title || ""} ${caseData?.description || ""}`.trim()
+    const wordCount = text ? text.split(/\s+/).length : 0
+    const paragraphCount = caseData?.description ? caseData.description.split(/\n+/).filter(Boolean).length : 1
+    const citationCount = (caseData?.description?.match(/\b\d+\s+U\.S\.\b/g) || []).length
+    const adjournmentsCount = (caseData?.hearings || []).filter((h: any) =>
+        String(h.status || "").toLowerCase().includes("adjourn")
+    ).length
+
+    return {
+        case_type: caseData?.case_type || "civil",
+        citation_count: citationCount,
+        word_count: wordCount,
+        paragraph_count: paragraphCount,
+        complexity_score: caseData?.complexity_score || 5,
+        adjournments_count: adjournmentsCount,
+    }
+}
+
 export default function CaseDetailsPage() {
     const router = useRouter()
     const params = useParams()
@@ -32,6 +51,9 @@ export default function CaseDetailsPage() {
     const [caseData, setCaseData] = useState<any>(null)
     const [error, setError] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState<'overview' | 'hearings' | 'documents'>('overview')
+    const [mlLoading, setMlLoading] = useState(false)
+    const [mlError, setMlError] = useState<string | null>(null)
+    const [mlPredictions, setMlPredictions] = useState<{ duration?: number; hearings?: number } | null>(null)
 
     useEffect(() => {
         const fetchDetails = async () => {
@@ -47,6 +69,49 @@ export default function CaseDetailsPage() {
         }
         if (caseId) fetchDetails()
     }, [caseId])
+
+    useEffect(() => {
+        const runPredictions = async () => {
+            if (!caseData) return
+            setMlLoading(true)
+            setMlError(null)
+
+            const featurePayload = buildFeaturePayload(caseData)
+
+            try {
+                const [durationRes, hearingsRes] = await Promise.all([
+                    fetch("/api/ml/predict", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ target: "hearing_duration_minutes", ...featurePayload }),
+                    }),
+                    fetch("/api/ml/predict", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ target: "num_hearings", ...featurePayload }),
+                    }),
+                ])
+
+                const durationJson = await durationRes.json()
+                const hearingsJson = await hearingsRes.json()
+
+                if (!durationRes.ok) throw new Error(durationJson?.error || "Duration prediction failed")
+                if (!hearingsRes.ok) throw new Error(hearingsJson?.error || "Hearings prediction failed")
+
+                setMlPredictions({
+                    duration: Number(durationJson.prediction),
+                    hearings: Number(hearingsJson.prediction),
+                })
+            } catch (err: any) {
+                console.error(err)
+                setMlError(err.message || "ML inference failed")
+            } finally {
+                setMlLoading(false)
+            }
+        }
+
+        runPredictions()
+    }, [caseData])
 
     if (loading) {
         return (
@@ -82,6 +147,8 @@ export default function CaseDetailsPage() {
             default: return "bg-primary/10 text-primary border-primary/20";
         }
     }
+
+    const featurePayload = buildFeaturePayload(caseData)
 
     return (
         <div className="space-y-8 p-8 md:p-12 max-w-7xl mx-auto">
@@ -173,6 +240,50 @@ export default function CaseDetailsPage() {
 
                         {/* Recent Activity / Sidebar */}
                         <div className="space-y-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase">Estimated Duration</CardTitle>
+                                    <CardDescription>Local ML inference (synthetic MVP)</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4 text-sm">
+                                    {mlError && (
+                                        <Alert variant="destructive">
+                                            <AlertCircle className="h-4 w-4" />
+                                            <AlertTitle>Prediction Error</AlertTitle>
+                                            <AlertDescription>{mlError}</AlertDescription>
+                                        </Alert>
+                                    )}
+                                    {!mlError && mlLoading && (
+                                        <div className="flex items-center gap-2 text-muted-foreground">
+                                            <div className="h-4 w-4 animate-spin rounded-full border-t-2 border-primary"></div>
+                                            <span>Running predictions...</span>
+                                        </div>
+                                    )}
+                                    {!mlError && !mlLoading && mlPredictions && (
+                                        <div className="space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">Estimated hearing time</span>
+                                                <span className="font-mono font-medium">{mlPredictions.duration?.toFixed(1)} mins</span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">Estimated hearings</span>
+                                                <span className="font-mono font-medium">{mlPredictions.hearings?.toFixed(1)}</span>
+                                            </div>
+                                            <div className="pt-3 border-t border-border/50">
+                                                <p className="text-xs font-mono tracking-widest text-muted-foreground mb-2">FEATURES USED</p>
+                                                <ul className="text-xs text-muted-foreground space-y-1">
+                                                    <li>case_type: {caseData.case_type || "civil"}</li>
+                                                    <li>complexity_score: {featurePayload.complexity_score}</li>
+                                                    <li>word_count: {featurePayload.word_count}</li>
+                                                    <li>paragraph_count: {featurePayload.paragraph_count}</li>
+                                                    <li>citation_count: {featurePayload.citation_count}</li>
+                                                    <li>adjournments_count: {featurePayload.adjournments_count}</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
                             <Card className="bg-muted/30 border-dashed">
                                 <CardHeader>
                                     <CardTitle className="text-sm font-mono tracking-widest uppercase">Next Steps</CardTitle>

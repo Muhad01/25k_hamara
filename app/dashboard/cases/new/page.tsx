@@ -35,6 +35,9 @@ export default function NewCasePage() {
         case_type: "civil",
         priority_level: "1",
         complexity_score: "5",
+        urgency: "regular",
+        public_interest_score: "0",
+        required_hearing_minutes: "60",
     })
 
     // Generate a random case number for convenience (optional)
@@ -72,6 +75,9 @@ export default function NewCasePage() {
                 case_type: formData.case_type as any,
                 priority_level: parseInt(formData.priority_level),
                 complexity_score: parseInt(formData.complexity_score),
+                urgency: formData.urgency as any,
+                public_interest_score: parseInt(formData.public_interest_score),
+                required_hearing_minutes: parseInt(formData.required_hearing_minutes),
                 status: 'open'
             })
 
@@ -161,16 +167,17 @@ export default function NewCasePage() {
                                         <SelectTrigger>
                                             <SelectValue placeholder="Select type" />
                                         </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="civil">Civil</SelectItem>
-                                            <SelectItem value="criminal">Criminal</SelectItem>
-                                            <SelectItem value="family">Family</SelectItem>
-                                            <SelectItem value="corporate">Corporate</SelectItem>
-                                            <SelectItem value="labor">Labor</SelectItem>
-                                            <SelectItem value="constitutional">Constitutional</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
+                                    <SelectContent>
+                                        <SelectItem value="civil">Civil</SelectItem>
+                                        <SelectItem value="criminal">Criminal</SelectItem>
+                                        <SelectItem value="family">Family</SelectItem>
+                                        <SelectItem value="corporate">Corporate</SelectItem>
+                                        <SelectItem value="labor">Labor</SelectItem>
+                                        <SelectItem value="constitutional">Constitutional</SelectItem>
+                                        <SelectItem value="tax">Tax</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
 
                                 {/* Priority */}
                                 <div className="grid gap-2">
@@ -212,6 +219,51 @@ export default function NewCasePage() {
                                 <p className="text-[10px] text-muted-foreground">
                                     Higher score indicates more witnesses, documents, and longer hearings.
                                 </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="urgency">Urgency</Label>
+                                    <Select
+                                        value={formData.urgency}
+                                        onValueChange={(val) => handleSelectChange("urgency", val)}
+                                    >
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select urgency" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="habeas">Habeas Corpus</SelectItem>
+                                            <SelectItem value="bail">Bail</SelectItem>
+                                            <SelectItem value="injunction">Injunction</SelectItem>
+                                            <SelectItem value="regular">Regular</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="public_interest_score">Public Interest Score (0-10)</Label>
+                                    <Input
+                                        id="public_interest_score"
+                                        name="public_interest_score"
+                                        type="number"
+                                        min="0"
+                                        max="10"
+                                        value={formData.public_interest_score}
+                                        onChange={handleInputChange}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="required_hearing_minutes">Required Hearing Minutes</Label>
+                                <Input
+                                    id="required_hearing_minutes"
+                                    name="required_hearing_minutes"
+                                    type="number"
+                                    min="15"
+                                    max="480"
+                                    value={formData.required_hearing_minutes}
+                                    onChange={handleInputChange}
+                                />
                             </div>
 
                             {error && (

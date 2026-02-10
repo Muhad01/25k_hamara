@@ -431,6 +431,25 @@ export default function CaseDetailsPage() {
                                 <InfoCard icon={Calendar} label="Filing Date" value={new Date(caseData.filing_date).toLocaleDateString()} />
                                 <InfoCard icon={Clock} label="Priority Level" value={`${caseData.priority_level} - ${getPrioLabel(caseData.priority_level)}`} />
                             </div>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Adjournments</CardTitle>
+                                    <CardDescription>Adjournment tracking and reasons</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    {caseData.adjournments && caseData.adjournments.length > 0 ? (
+                                        caseData.adjournments.map((a: any) => (
+                                            <div key={a.id} className="border border-border/50 rounded-md p-3">
+                                                <p className="font-medium">{a.reason}</p>
+                                                <p className="text-xs text-muted-foreground">{new Date(a.requested_at).toLocaleString()}</p>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">No adjournments recorded.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
                         </div>
 
                         {/* Recent Activity / Sidebar */}

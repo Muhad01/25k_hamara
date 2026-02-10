@@ -78,6 +78,11 @@ export async function getCaseDetails(id: string) {
             jurisdictions (name, division, territory),
             documents (*),
             hearings (*),
+            adjournments (
+                id,
+                reason,
+                requested_at
+            ),
             case_status_history (
                 id,
                 stage,

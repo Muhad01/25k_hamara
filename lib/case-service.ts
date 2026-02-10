@@ -88,6 +88,28 @@ export async function getCaseDetails(id: string) {
     return enriched || data;
 }
 
+export async function getJudgesWithMetrics() {
+    const { data, error } = await supabase
+        .from('users')
+        .select(`
+            id,
+            full_name,
+            specialization,
+            assigned_court_id,
+            judge_metrics (
+                disposal_rate,
+                experience_years,
+                current_workload,
+                avg_complexity_handled,
+                performance_score
+            )
+        `)
+        .eq('role', 'judge');
+
+    if (error) throw error;
+    return data || [];
+}
+
 export async function createCase(caseData: Partial<Case>) {
     // 1. Ensure Profile Exists to avoid FK errors
     try {

@@ -1,0 +1,212 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { ThemeToggle } from "@/components/theme-toggle"
+
+const navLinks = [
+  { label: "Features", href: "#features" },
+  { label: "About", href: "#about" },
+  { label: "Contact", href: "#contact" },
+]
+
+export function Navbar() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [isVisible, setIsVisible] = useState(true)
+  const [lastScrollY, setLastScrollY] = useState(0)
+  const router = useRouter()
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY
+
+      // Show navbar at the top (within 50px)
+      if (currentScrollY < 50) {
+        setIsVisible(true)
+      }
+      // Hide when scrolling down, show when scrolling up
+      else if (currentScrollY > lastScrollY && currentScrollY > 100) {
+        setIsVisible(false)
+      }
+      // Show when scrolling up
+      else if (currentScrollY < lastScrollY) {
+        setIsVisible(true)
+      }
+
+      setLastScrollY(currentScrollY)
+    }
+
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => window.removeEventListener("scroll", handleScroll)
+  }, [lastScrollY])
+
+  const scrollToSection = (href: string) => {
+    setIsMenuOpen(false)
+    const element = document.querySelector(href)
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth" })
+    }
+  }
+
+  return (
+    <>
+      <motion.header
+        initial={{ y: -100 }}
+        animate={{
+          y: isVisible ? 0 : -100,
+        }}
+        transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 0.94] }}
+        className="fixed top-0 left-0 right-0 z-[100] bg-transparent"
+      >
+        <nav className="flex items-center justify-between px-6 py-4 my-0 md:px-12 md:py-5">
+          {/* Logo */}
+          <Link
+            href="/"
+            onClick={(e) => {
+              if (window.location.pathname === "/") {
+                e.preventDefault()
+                window.scrollTo({ top: 0, behavior: "smooth" })
+              }
+            }}
+            className="group flex items-center gap-2"
+          >
+            <span className="font-mono text-xs tracking-widest text-muted-foreground">EDUPLATFORM</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-accent group-hover:scale-150 transition-transform duration-300" />
+          </Link>
+
+          {/* Desktop Navigation */}
+          <ul className="hidden md:flex items-center gap-8">
+            {navLinks.map((link, index) => (
+              <li key={link.label}>
+                <button
+                  onClick={() => scrollToSection(link.href)}
+                  className="group relative font-mono text-xs tracking-wider text-muted-foreground hover:text-foreground transition-colors duration-300"
+                >
+                  <span className="text-accent mr-1">0{index + 1}</span>
+                  {link.label.toUpperCase()}
+                  <span className="absolute -bottom-1 left-0 w-0 h-px bg-foreground group-hover:w-full transition-all duration-300" />
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {/* Right Side - Theme Toggle, Status & Sign In */}
+          <div className="hidden md:flex items-center gap-6">
+            {/* Theme Toggle */}
+            <ThemeToggle />
+
+            {/* Status Indicator */}
+            <div className="flex items-center gap-3">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
+              </span>
+              <span className="font-mono text-xs tracking-wider text-muted-foreground">LIVE NOW</span>
+            </div>
+
+            {/* Sign In Button */}
+            <Link href="/login">
+              <motion.button
+                data-cursor-hover
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="relative px-6 py-2.5 border border-border rounded-full font-mono text-xs tracking-widest uppercase bg-transparent backdrop-blur-sm hover:bg-foreground hover:text-background transition-colors duration-500"
+              >
+                Sign In
+              </motion.button>
+            </Link>
+          </div>
+
+          {/* Mobile Menu Button */}
+          <button
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            className="md:hidden relative w-8 h-8 flex flex-col items-center justify-center gap-1.5"
+            aria-label="Toggle menu"
+          >
+            <motion.span
+              animate={isMenuOpen ? { rotate: 45, y: 5 } : { rotate: 0, y: 0 }}
+              className="w-6 h-px bg-foreground origin-center"
+            />
+            <motion.span
+              animate={isMenuOpen ? { opacity: 0, x: -10 } : { opacity: 1, x: 0 }}
+              className="w-6 h-px bg-foreground"
+            />
+            <motion.span
+              animate={isMenuOpen ? { rotate: -45, y: -5 } : { rotate: 0, y: 0 }}
+              className="w-6 h-px bg-foreground origin-center"
+            />
+          </button>
+        </nav>
+      </motion.header>
+
+      {/* Mobile Menu Overlay */}
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="fixed inset-0 z-40 bg-background/95 backdrop-blur-lg md:hidden"
+          >
+            <nav className="flex flex-col items-center justify-center h-full gap-8">
+              {navLinks.map((link, index) => (
+                <motion.button
+                  key={link.label}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 20 }}
+                  transition={{ delay: index * 0.1 }}
+                  onClick={() => scrollToSection(link.href)}
+                  className="group text-4xl font-sans tracking-tight text-foreground"
+                >
+                  <span className="text-accent font-mono text-sm mr-2">0{index + 1}</span>
+                  {link.label}
+                </motion.button>
+              ))}
+
+              {/* Mobile Theme Toggle */}
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                transition={{ delay: 0.3 }}
+                className="mt-4"
+              >
+                <ThemeToggle />
+              </motion.div>
+
+              {/* Mobile Sign In Button */}
+              <Link href="/login" onClick={() => setIsMenuOpen(false)}>
+                <motion.button
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 20 }}
+                  transition={{ delay: 0.35 }}
+                  className="px-8 py-3 border border-border rounded-full font-mono text-sm tracking-widest uppercase bg-transparent hover:bg-foreground hover:text-background transition-colors duration-500 mt-4"
+                >
+                  Sign In
+                </motion.button>
+              </Link>
+
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.5 }}
+                className="flex items-center gap-3 mt-8"
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
+                </span>
+                <span className="font-mono text-xs tracking-wider text-muted-foreground">LIVE NOW</span>
+              </motion.div>
+            </nav>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}

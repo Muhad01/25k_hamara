@@ -1,0 +1,162 @@
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- Enable pgvector extension for using the VECTOR type
+CREATE EXTENSION IF NOT EXISTS "vector";
+
+-- -----------------------------------------------------------------------------
+-- 1. ENUMS
+-- -----------------------------------------------------------------------------
+CREATE TYPE user_role AS ENUM ('admin', 'judge', 'lawyer', 'clerk', 'public');
+CREATE TYPE court_type AS ENUM ('supreme', 'high', 'district');
+CREATE TYPE case_status AS ENUM ('open', 'closed', 'pending', 'dismissed');
+CREATE TYPE case_type AS ENUM ('criminal', 'civil', 'family', 'corporate', 'constitutional', 'labor');
+CREATE TYPE hearing_type AS ENUM ('preliminary', 'trial', 'sentencing', 'motion', 'appeal');
+
+-- -----------------------------------------------------------------------------
+-- 2. TABLES
+-- -----------------------------------------------------------------------------
+
+-- Courts: Multi-tenant entities
+CREATE TABLE public.courts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name TEXT NOT NULL,
+    type court_type NOT NULL,
+    location TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Users/Profiles linked to Supabase Auth
+CREATE TABLE public.users (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    email TEXT UNIQUE NOT NULL,
+    full_name TEXT,
+    role user_role DEFAULT 'public',
+    specialization TEXT[], -- e.g. ['Criminal', 'Family']
+    assigned_court_id UUID REFERENCES public.courts(id),
+    avatar_url TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Cases: Central entity
+CREATE TABLE public.cases (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    court_id UUID REFERENCES public.courts(id) NOT NULL,
+    case_number TEXT NOT NULL, -- Format: CR-2024-001
+    title TEXT NOT NULL,
+    description TEXT,
+    case_type case_type NOT NULL,
+    status case_status DEFAULT 'open',
+    priority_level INTEGER DEFAULT 1, -- 1 (Low) to 5 (High)
+    complexity_score INTEGER DEFAULT 5, -- 1 to 10
+    filing_date DATE DEFAULT CURRENT_DATE,
+    assigned_judge_id UUID REFERENCES public.users(id),
+    created_by UUID REFERENCES public.users(id),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(court_id, case_number)
+);
+
+-- Case Documents (Evidence, Filings, Judgments)
+CREATE TABLE public.documents (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    case_id UUID REFERENCES public.cases(id) ON DELETE CASCADE,
+    uploader_id UUID REFERENCES public.users(id),
+    file_name TEXT NOT NULL,
+    file_url TEXT NOT NULL,
+    file_type TEXT, -- e.g. 'application/pdf'
+    document_category TEXT, -- 'judgment', 'evidence', 'petition'
+    embedding VECTOR(1536), -- For semantic search (pgvector req)
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Hearings: Detailed schedule events
+CREATE TABLE public.hearings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    case_id UUID REFERENCES public.cases(id) ON DELETE CASCADE,
+    judge_id UUID REFERENCES public.users(id),
+    courtroom TEXT,
+    hearing_type hearing_type DEFAULT 'trial',
+    scheduled_start TIMESTAMPTZ NOT NULL,
+    scheduled_end TIMESTAMPTZ NOT NULL,
+    actual_start TIMESTAMPTZ,
+    actual_end TIMESTAMPTZ,
+    outcome TEXT, -- e.g., 'Adjourned', 'Judgment Reserved'
+    status TEXT DEFAULT 'scheduled', -- 'scheduled', 'completed', 'cancelled'
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Constraints: For scheduling engine (Availability)
+CREATE TABLE public.schedule_constraints (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    entity_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    constraint_type TEXT NOT NULL, -- 'vacation', 'medical', 'recusal'
+    reason TEXT,
+    start_time TIMESTAMPTZ NOT NULL,
+    end_time TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- -----------------------------------------------------------------------------
+-- 3. ROW LEVEL SECURITY (RLS)
+-- -----------------------------------------------------------------------------
+
+ALTER TABLE public.courts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hearings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.schedule_constraints ENABLE ROW LEVEL SECURITY;
+
+-- Helper Function: Check user role
+CREATE OR REPLACE FUNCTION public.get_user_role()
+RETURNS user_role AS $$
+BEGIN
+  RETURN (SELECT role FROM public.users WHERE id = auth.uid());
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- POLICIES: COURTS
+CREATE POLICY "Courts are viewable by everyone" ON public.courts FOR SELECT USING (true);
+CREATE POLICY "Courts manageable by admins only" ON public.courts FOR ALL USING (public.get_user_role() = 'admin');
+
+-- POLICIES: USERS (PROFILES)
+CREATE POLICY "Users can view own profile" ON public.users FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Admins view all profiles" ON public.users FOR SELECT USING (public.get_user_role() = 'admin');
+CREATE POLICY "Court staff view colleagues" ON public.users FOR SELECT USING (
+    assigned_court_id = (SELECT assigned_court_id FROM public.users WHERE id = auth.uid()) 
+    AND public.get_user_role() IN ('judge', 'clerk', 'admin')
+);
+-- Allow new registered users to insert their profile (via trigger or client)
+CREATE POLICY "Users can update own profile" ON public.users FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "Service role manages users" ON public.users FOR ALL USING (public.get_user_role() = 'admin');
+
+-- POLICIES: CASES
+CREATE POLICY "Public can view open cases basics" ON public.cases FOR SELECT USING (status != 'closed' OR public.get_user_role() != 'public');
+CREATE POLICY "Judges and Clerks can view all cases in their court" ON public.cases FOR SELECT USING (
+    court_id = (SELECT assigned_court_id FROM public.users WHERE id = auth.uid())
+    AND public.get_user_role() IN ('judge', 'clerk', 'admin')
+);
+CREATE POLICY "Clerks and Admins can create/edit cases" ON public.cases FOR ALL USING (public.get_user_role() IN ('clerk', 'admin'));
+
+-- POLICIES: HEARINGS
+CREATE POLICY "Hearings are public" ON public.hearings FOR SELECT USING (true);
+CREATE POLICY "Clerks and Admins manage hearings" ON public.hearings FOR ALL USING (public.get_user_role() IN ('clerk', 'admin'));
+
+-- -----------------------------------------------------------------------------
+-- 4. TRIGGERS & AUTOMATION
+-- -----------------------------------------------------------------------------
+
+-- Auto-create profile on signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.users (id, email, full_name, role)
+  VALUES (new.id, new.email, new.raw_user_meta_data->>'full_name', 'public');
+  RETURN new;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();

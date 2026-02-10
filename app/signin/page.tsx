@@ -17,6 +17,7 @@ export default function SignInPage() {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    role: "public",
     password: "",
     confirmPassword: "",
   })
@@ -40,6 +41,7 @@ export default function SignInPage() {
       options: {
         data: {
           full_name: formData.name,
+          role: formData.role,
         },
       },
     })
@@ -58,6 +60,13 @@ export default function SignInPage() {
     setFormData({
       ...formData,
       [e.target.name]: e.target.value,
+    })
+  }
+
+  const handleRoleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFormData({
+      ...formData,
+      role: e.target.value,
     })
   }
 
@@ -145,6 +154,34 @@ export default function SignInPage() {
                 />
               </div>
 
+              {/* Role Selection */}
+              <div className="space-y-2">
+                <Label htmlFor="role" className="font-mono text-xs tracking-wider text-muted-foreground">
+                  I AM A
+                </Label>
+                <div className="relative">
+                  <select
+                    id="role"
+                    name="role"
+                    value={formData.role}
+                    onChange={handleRoleChange}
+                    required
+                    className="w-full h-10 px-3 py-2 bg-card/50 border border-border/50 rounded-md text-sm backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 appearance-none"
+                  >
+                    <option value="public">Public User</option>
+                    <option value="lawyer">Lawyer</option>
+                    <option value="judge">Judge</option>
+                    <option value="clerk">Court Clerk</option>
+                    <option value="admin">Administrator</option>
+                  </select>
+                  <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none text-muted-foreground">
+                    <svg className="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                      <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" fillRule="evenodd" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
               {/* Password Field */}
               <div className="space-y-2">
                 <Label htmlFor="password" className="font-mono text-xs tracking-wider text-muted-foreground">
@@ -178,6 +215,14 @@ export default function SignInPage() {
                   placeholder="Confirm your password"
                 />
               </div>
+
+
+              {/* Error Message */}
+              {error && (
+                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
+                  <p className="font-mono text-xs text-red-400 text-center">{error}</p>
+                </div>
+              )}
 
               {/* Submit Button */}
               <motion.button
@@ -253,6 +298,3 @@ export default function SignInPage() {
     </SmoothScroll>
   )
 }
-              {error && (
-                <p className="font-mono text-xs text-red-400">{error}</p>
-              )}

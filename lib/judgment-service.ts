@@ -11,6 +11,10 @@ export interface Judgment {
 }
 
 export async function submitJudgment(data: Omit<Judgment, 'judge_id'>) {
+    // Ensure the current user has a row in public.users (required for judge_id FK)
+    const { error: ensureError } = await supabase.rpc('ensure_profile_exists');
+    if (ensureError) console.warn('ensure_profile_exists failed:', ensureError);
+
     const profile = await getCurrentUserProfile();
     if (!profile) throw new Error('Unauthorized');
 

@@ -48,7 +48,7 @@ export default function CasesPage() {
                 console.error(countError)
             }
 
-            // 2. Fetch Data with Joins
+            // 2. Fetch Data without relying on implicit PostgREST relationships
             const { data, error } = await supabase
                 .from("cases")
                 .select(`
@@ -58,8 +58,9 @@ export default function CasesPage() {
                     description,
                     status,
                     filing_date,
-                    courts (name),
-                    assigned_judge:users!assigned_judge_id (full_name)
+                    court_id,
+                    assigned_judge_id,
+                    courts (name)
                 `)
                 .order("filing_date", { ascending: false })
 
@@ -67,11 +68,46 @@ export default function CasesPage() {
                 console.error("Error fetching cases:", error)
                 setDebugError(prev => `${prev ? prev + ' | ' : ''} Fetch Error: ${error.message} (${error.code})`)
             } else {
-                setCases(data || [])
-                setDebugInfo(prev => `${prev} | Rows Retrieved: ${data?.length}`)
+                let enriched = data || []
 
-                if (data && data.length > 0) {
-                    console.log("First case sample:", data[0])
+                // Attach judge info via a separate query instead of a PostgREST join
+                const judgeIds = Array.from(
+                    new Set(
+                        enriched
+                            .map(c => c.assigned_judge_id)
+                            .filter((id: string | null | undefined): id is string => !!id)
+                    )
+                )
+
+                if (judgeIds.length > 0) {
+                    const { data: judges, error: judgesError } = await supabase
+                        .from("users")
+                        .select("id, full_name")
+                        .in("id", judgeIds)
+
+                    if (judgesError) {
+                        console.error("Failed to fetch judges:", judgesError)
+                        setDebugError(prev =>
+                            `${prev ? prev + ' | ' : ''} Judge Fetch Error: ${judgesError.message} (${judgesError.code})`
+                        )
+                    } else if (judges) {
+                        const judgeMap: Record<string, string | null> = {}
+                        judges.forEach((j: any) => {
+                            judgeMap[j.id] = j.full_name
+                        })
+
+                        enriched = enriched.map(c => ({
+                            ...c,
+                            assigned_judge: judgeMap[c.assigned_judge_id ?? ""] ? { full_name: judgeMap[c.assigned_judge_id] } : undefined
+                        }))
+                    }
+                }
+
+                setCases(enriched)
+                setDebugInfo(prev => `${prev} | Rows Retrieved: ${enriched?.length}`)
+
+                if (enriched && enriched.length > 0) {
+                    console.log("First case sample:", enriched[0])
                 }
             }
         } catch (err: any) {

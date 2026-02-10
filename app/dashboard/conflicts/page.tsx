@@ -2,11 +2,11 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { AlertTriangle, RefreshCw, Calendar, ArrowRight } from "lucide-react"
+import { AlertTriangle, RefreshCw, ArrowRight, CheckCircle2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
 
 // Mock Conflicts
 const CONFLICTS = [
@@ -59,7 +59,7 @@ export default function ConflictsPage() {
 
       {conflicts.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-12 border-2 border-dashed border-emerald-500/20 bg-emerald-500/5 rounded-lg">
-          <CheckCircle className="h-16 w-16 text-emerald-500 mb-4" />
+          <CheckCircle2 className="h-16 w-16 text-emerald-500 mb-4" />
           <h2 className="text-xl font-medium text-emerald-600">All Clear!</h2>
           <p className="text-emerald-600/80">No scheduling conflicts detected at this time.</p>
         </div>
@@ -115,25 +115,6 @@ export default function ConflictsPage() {
           ))}
         </div>
       )}
-    </div>
-  )
-}
-
-function CheckCircle({ className }: any) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
-  )
-}
-
-function Badge({ children, variant, className }: any) {
-  let bg = "bg-primary text-primary-foreground"
-  if (variant === "secondary") bg = "bg-secondary text-secondary-foreground"
-  if (variant === "destructive") bg = "bg-destructive text-destructive-foreground"
-  if (variant === "outline") bg = "text-foreground border border-input bg-transparent"
-
-  return (
-    <div className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 ${bg} ${className}`}>
-      {children}
     </div>
   )
 }

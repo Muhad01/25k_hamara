@@ -38,6 +38,17 @@ CREATE TABLE public.users (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Judge Metrics: Judge-specific features linked to users
+CREATE TABLE public.judge_metrics (
+    judge_id UUID PRIMARY KEY REFERENCES public.users(id) ON DELETE CASCADE,
+    disposal_rate NUMERIC(5,2) DEFAULT 0.00, -- cases/month or normalized rate
+    experience_years INTEGER DEFAULT 0,
+    current_workload INTEGER DEFAULT 0, -- active cases
+    avg_complexity_handled NUMERIC(4,2) DEFAULT 0.00,
+    performance_score NUMERIC(4,2) DEFAULT 0.00,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Cases: Central entity
 CREATE TABLE public.cases (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -103,6 +114,7 @@ CREATE TABLE public.schedule_constraints (
 
 ALTER TABLE public.courts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.judge_metrics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hearings ENABLE ROW LEVEL SECURITY;
@@ -130,6 +142,11 @@ CREATE POLICY "Court staff view colleagues" ON public.users FOR SELECT USING (
 -- Allow new registered users to insert their profile (via trigger or client)
 CREATE POLICY "Users can update own profile" ON public.users FOR UPDATE USING (auth.uid() = id);
 CREATE POLICY "Service role manages users" ON public.users FOR ALL USING (public.get_user_role() = 'admin');
+
+-- POLICIES: JUDGE METRICS
+CREATE POLICY "Judges can view own metrics" ON public.judge_metrics FOR SELECT USING (auth.uid() = judge_id);
+CREATE POLICY "Admins view all judge metrics" ON public.judge_metrics FOR SELECT USING (public.get_user_role() = 'admin');
+CREATE POLICY "Admins manage judge metrics" ON public.judge_metrics FOR ALL USING (public.get_user_role() = 'admin');
 
 -- POLICIES: CASES
 CREATE POLICY "Public can view open cases basics" ON public.cases FOR SELECT USING (status != 'closed' OR public.get_user_role() != 'public');

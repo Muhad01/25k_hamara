@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { getCaseDetails } from "@/lib/case-service"
+import { getCaseDetails, getJudgesWithMetrics } from "@/lib/case-service"
+import { rankJudges } from "@/lib/judge-matching"
 
 function buildFeaturePayload(caseData: any) {
     const text = `${caseData?.title || ""} ${caseData?.description || ""}`.trim()
@@ -54,6 +55,8 @@ export default function CaseDetailsPage() {
     const [mlLoading, setMlLoading] = useState(false)
     const [mlError, setMlError] = useState<string | null>(null)
     const [mlPredictions, setMlPredictions] = useState<{ duration?: number; hearings?: number } | null>(null)
+    const [judgeRanks, setJudgeRanks] = useState<any[] | null>(null)
+    const [judgeError, setJudgeError] = useState<string | null>(null)
 
     useEffect(() => {
         const fetchDetails = async () => {
@@ -111,6 +114,31 @@ export default function CaseDetailsPage() {
         }
 
         runPredictions()
+    }, [caseData])
+
+    useEffect(() => {
+        const fetchJudgeRanks = async () => {
+            if (!caseData) return
+            setJudgeError(null)
+            try {
+                const judges = await getJudgesWithMetrics()
+                const ranked = rankJudges(
+                    {
+                        id: caseData.id,
+                        case_type: caseData.case_type || "civil",
+                        complexity_score: caseData.complexity_score || 5,
+                        court_id: caseData.court_id,
+                    },
+                    judges
+                )
+                setJudgeRanks(ranked.slice(0, 5))
+            } catch (err: any) {
+                console.error(err)
+                setJudgeError(err.message || "Failed to rank judges")
+            }
+        }
+
+        fetchJudgeRanks()
     }, [caseData])
 
     if (loading) {
@@ -280,6 +308,47 @@ export default function CaseDetailsPage() {
                                                     <li>adjournments_count: {featurePayload.adjournments_count}</li>
                                                 </ul>
                                             </div>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase">Judge Match (ML)</CardTitle>
+                                    <CardDescription>Ranked by expertise, disposal rate, and workload</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4 text-sm">
+                                    {judgeError && (
+                                        <Alert variant="destructive">
+                                            <AlertCircle className="h-4 w-4" />
+                                            <AlertTitle>Ranking Error</AlertTitle>
+                                            <AlertDescription>{judgeError}</AlertDescription>
+                                        </Alert>
+                                    )}
+                                    {!judgeError && (!judgeRanks || judgeRanks.length === 0) && (
+                                        <p className="text-sm text-muted-foreground">No judge rankings available.</p>
+                                    )}
+                                    {!judgeError && judgeRanks && judgeRanks.length > 0 && (
+                                        <div className="space-y-3">
+                                            {judgeRanks.map((j, i) => (
+                                                <div key={j.judge_id} className="border border-border/50 rounded-lg p-3">
+                                                    <div className="flex items-center justify-between">
+                                                        <div>
+                                                            <p className="font-medium">{j.judge_name}</p>
+                                                            <p className="text-xs text-muted-foreground">Score {j.score}</p>
+                                                        </div>
+                                                        <Badge variant={i === 0 ? "default" : "secondary"} className="text-[10px] uppercase tracking-widest">
+                                                            {i === 0 ? "Top Match" : `Rank ${i + 1}`}
+                                                        </Badge>
+                                                    </div>
+                                                    <div className="mt-2 text-xs text-muted-foreground">
+                                                        <p>Specialization similarity: {j.factors.specialization_similarity}</p>
+                                                        <p>Disposal rate: {j.factors.disposal_rate}</p>
+                                                        <p>Complexity fit: {j.factors.complexity_fit}</p>
+                                                        <p>Workload penalty: {j.factors.workload_penalty}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
                                         </div>
                                     )}
                                 </CardContent>

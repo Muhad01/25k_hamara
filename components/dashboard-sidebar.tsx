@@ -9,13 +9,17 @@ import {
     AlertTriangle,
     ShieldCheck,
     Users,
+    BarChart3,
+    KeyRound,
+    LogOut,
     ChevronLeft,
     ChevronRight,
 } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { supabase } from "@/lib/supabase/client"
 
 const menuItems = [
     {
@@ -44,9 +48,19 @@ const menuItems = [
         href: "/dashboard/transparency",
     },
     {
+        label: "Analytics",
+        icon: BarChart3,
+        href: "/dashboard/analytics",
+    },
+    {
         label: "Judges",
         icon: Users,
         href: "/dashboard/judges",
+    },
+    {
+        label: "Roles",
+        icon: KeyRound,
+        href: "/dashboard/roles",
     },
 ]
 
@@ -54,6 +68,7 @@ export function DashboardSidebar() {
     const [isCollapsed, setIsCollapsed] = useState(false)
     const [isMounted, setIsMounted] = useState(false)
     const pathname = usePathname()
+    const router = useRouter()
 
     // Load collapsed state from localStorage on mount
     useEffect(() => {
@@ -73,6 +88,14 @@ export function DashboardSidebar() {
 
     const handleToggle = () => {
         setIsCollapsed(!isCollapsed)
+    }
+    
+    const handleLogout = async () => {
+        try {
+            await supabase.auth.signOut()
+        } finally {
+            router.push("/login")
+        }
     }
 
     return (
@@ -193,6 +216,19 @@ export function DashboardSidebar() {
                             )}
                         </AnimatePresence>
                     </div>
+                    <button
+                        onClick={handleLogout}
+                        className={cn(
+                            "mt-4 w-full rounded-lg border border-border/60 px-3 py-2 text-xs font-mono tracking-wider text-muted-foreground transition-colors hover:bg-accent/10 hover:text-foreground",
+                            isCollapsed && "px-2"
+                        )}
+                        data-cursor-hover
+                    >
+                        <span className={cn("flex items-center gap-2", isCollapsed && "justify-center")}>
+                            <LogOut className="h-4 w-4" />
+                            {!isCollapsed && <span>Logout</span>}
+                        </span>
+                    </button>
                 </div>
             </div>
         </motion.aside>

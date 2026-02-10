@@ -72,7 +72,7 @@ export async function getAllHearingsForUser() {
         .from('hearings')
         .select(`
             *,
-            cases (case_number, title)
+            cases (case_number, title, case_type, status, priority_level)
         `)
 
     // Filter based on role
@@ -84,7 +84,7 @@ export async function getAllHearingsForUser() {
         // Judges see theirs.
     }
 
-    const { data, error } = await query;
+    const { data, error } = await query.order('scheduled_start', { ascending: true });
     if (error) throw error;
     return data;
 }

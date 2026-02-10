@@ -1,9 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { motion } from "framer-motion"
 import { useRouter } from "next/navigation"
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, MapPin, User, Search, PlusCircle, CalendarPlus } from "lucide-react"
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, MapPin, CalendarPlus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -19,6 +18,9 @@ export default function SchedulePage() {
   const [hearings, setHearings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [userRole, setUserRole] = useState('')
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date())
+  const [caseTypeFilter, setCaseTypeFilter] = useState<string>('all')
+  const [hearingTypeFilter, setHearingTypeFilter] = useState<string>('all')
 
   useEffect(() => {
     const loadData = async () => {
@@ -51,13 +53,50 @@ export default function SchedulePage() {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1))
   }
 
-  const todayHearings = hearings.filter(h =>
+  const toDayKey = (d: Date) => {
+    const y = d.getFullYear()
+    const m = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+    return `${y}-${m}-${day}`
+  }
+
+  const filteredHearings = hearings.filter(h => {
+    if (caseTypeFilter !== 'all' && h.cases?.case_type !== caseTypeFilter) return false
+    if (hearingTypeFilter !== 'all' && h.hearing_type !== hearingTypeFilter) return false
+    return true
+  })
+
+  const todayHearings = filteredHearings.filter(h =>
     new Date(h.scheduled_start).toDateString() === new Date().toDateString()
   )
 
-  const upcomingHearings = hearings.filter(h =>
-    new Date(h.scheduled_start) > new Date()
-  ).slice(0, 5)
+  const next7Days = new Date()
+  next7Days.setDate(next7Days.getDate() + 7)
+  const upcomingHearings = filteredHearings.filter(h => {
+    const start = new Date(h.scheduled_start)
+    return start > new Date() && start <= next7Days
+  }).slice(0, 7)
+
+  const DAILY_CAP_MIN = 6 * 60
+  const getTotalMinutes = (dayEvents: any[]) => {
+    return dayEvents.reduce((acc, h) => {
+      const start = new Date(h.scheduled_start)
+      const end = h.scheduled_end ? new Date(h.scheduled_end) : new Date(start.getTime() + 60 * 60000)
+      const diff = Math.max(0, (end.getTime() - start.getTime()) / 60000)
+      return acc + (Number.isFinite(diff) ? diff : 0)
+    }, 0)
+  }
+
+  const getLoadClass = (minutes: number) => {
+    const pct = (minutes / DAILY_CAP_MIN) * 100
+    if (pct === 0) return 'bg-transparent'
+    if (pct < 50) return 'bg-emerald-500/10'
+    if (pct < 80) return 'bg-amber-500/10'
+    return 'bg-red-500/10'
+  }
+
+  const hearingTypes = Array.from(new Set(hearings.map(h => h.hearing_type).filter(Boolean)))
+  const caseTypes = Array.from(new Set(hearings.map(h => h.cases?.case_type).filter(Boolean)))
 
   // Render Calendar Grid
   const renderCalendar = () => {
@@ -69,12 +108,21 @@ export default function SchedulePage() {
 
     // Days of current month
     for (let day = 1; day <= daysInMonth; day++) {
-      const dateStr = new Date(currentDate.getFullYear(), currentDate.getMonth(), day).toDateString()
-      const dayEvents = hearings.filter(h => new Date(h.scheduled_start).toDateString() === dateStr)
+      const dateObj = new Date(currentDate.getFullYear(), currentDate.getMonth(), day)
+      const dateStr = dateObj.toDateString()
+      const dayKey = toDayKey(dateObj)
+      const dayEvents = filteredHearings.filter(h => toDayKey(new Date(h.scheduled_start)) === dayKey)
       const isToday = new Date().toDateString() === dateStr
+      const totalMinutes = getTotalMinutes(dayEvents)
 
       days.push(
-        <div key={day} className={`h-32 border border-border/40 p-2 relative group hover:bg-muted/10 transition-colors ${isToday ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}>
+        <div
+          key={day}
+          className={`h-32 border border-border/40 p-2 relative group hover:bg-muted/10 transition-colors ${getLoadClass(totalMinutes)} ${isToday ? 'bg-primary/5 ring-1 ring-primary/20' : ''}`}
+          onClick={() => setSelectedDate(dateObj)}
+          role="button"
+          tabIndex={0}
+        >
           <span className={`text-sm font-medium block mb-2 ${isToday ? 'text-primary' : 'text-muted-foreground'}`}>{day}</span>
 
           <div className="space-y-1 overflow-y-auto max-h-[80px] scrollbar-hide">
@@ -103,17 +151,61 @@ export default function SchedulePage() {
     return days
   }
 
+  const selectedDayKey = toDayKey(selectedDate)
+  const selectedDayEvents = filteredHearings.filter(h => toDayKey(new Date(h.scheduled_start)) === selectedDayKey)
+  const selectedDayMinutes = getTotalMinutes(selectedDayEvents)
+  const selectedDayLoadPct = Math.round((selectedDayMinutes / DAILY_CAP_MIN) * 100)
+  const weekStart = new Date(selectedDate)
+  weekStart.setDate(selectedDate.getDate() - selectedDate.getDay())
+  const weekDays = Array.from({ length: 7 }).map((_, i) => {
+    const d = new Date(weekStart)
+    d.setDate(weekStart.getDate() + i)
+    return d
+  })
+
   return (
     <div className="space-y-8 p-8 md:p-12">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-3xl font-light tracking-tight">Schedule & Calendar</h1>
           <p className="text-muted-foreground mt-1 text-sm font-mono">
-            Manage hearings, availability, and court sessions.
+            {userRole ? `${userRole} view · ` : ''}Manage hearings, availability, and court sessions.
           </p>
         </div>
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Select value={view} onValueChange={(v) => setView(v as 'month' | 'week' | 'day')}>
+            <SelectTrigger className="w-[140px]">
+              <SelectValue placeholder="View" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="month">Month</SelectItem>
+              <SelectItem value="week">Week</SelectItem>
+              <SelectItem value="day">Day</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={caseTypeFilter} onValueChange={setCaseTypeFilter}>
+            <SelectTrigger className="w-[160px]">
+              <SelectValue placeholder="Case Type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Case Types</SelectItem>
+              {caseTypes.map(ct => (
+                <SelectItem key={ct} value={ct}>{ct}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={hearingTypeFilter} onValueChange={setHearingTypeFilter}>
+            <SelectTrigger className="w-[170px]">
+              <SelectValue placeholder="Hearing Type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Hearing Types</SelectItem>
+              {hearingTypes.map(ht => (
+                <SelectItem key={ht} value={ht}>{ht}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Button variant="outline" onClick={() => setCurrentDate(new Date())}>Today</Button>
           <div className="flex items-center border rounded-md">
             <Button variant="ghost" size="icon" onClick={prevMonth}><ChevronLeft className="h-4 w-4" /></Button>
@@ -160,7 +252,7 @@ export default function SchedulePage() {
           <Card className="border-border/60 bg-card/50 backdrop-blur-sm">
             <CardHeader>
               <CardTitle className="text-sm font-mono tracking-widest uppercase flex items-center gap-2">
-                <CalendarPlus className="w-4 h-4 text-primary" /> Upcoming
+                <CalendarPlus className="w-4 h-4 text-primary" /> Next 7 Days
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -180,6 +272,35 @@ export default function SchedulePage() {
               )}
             </CardContent>
           </Card>
+
+          <Card className="border-border/60 bg-card/50 backdrop-blur-sm">
+            <CardHeader>
+              <CardTitle className="text-sm font-mono tracking-widest uppercase flex items-center gap-2">
+                <CalendarIcon className="w-4 h-4 text-primary" /> Explainability
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Selected date</span>
+                <span className="font-mono">{selectedDate.toLocaleDateString()}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Hearings</span>
+                <span className="font-mono">{selectedDayEvents.length}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Scheduled minutes</span>
+                <span className="font-mono">{selectedDayMinutes} / {DAILY_CAP_MIN}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Load</span>
+                <span className="font-mono">{Number.isFinite(selectedDayLoadPct) ? `${selectedDayLoadPct}%` : '0%'}</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Capacity rule applied: max 6 hours of court time per day. High load days indicate a potential adjournment risk.
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Main Calendar Grid */}
@@ -193,9 +314,86 @@ export default function SchedulePage() {
             <div className="grid grid-cols-7 bg-background">
               {loading ? (
                 <div className="col-span-7 h-96 flex items-center justify-center text-muted-foreground">Loading calendar...</div>
-              ) : renderCalendar()}
+              ) : (
+                <>
+                  {view === 'month' && renderCalendar()}
+                  {view !== 'month' && (
+                    <div className="col-span-7 p-4">
+                      <div className="text-sm text-muted-foreground mb-3">
+                        {view === 'week' ? 'Week view (selected date range)' : 'Day view (selected date)'}
+                      </div>
+                      <div className="space-y-3">
+                        {view === 'day' && (
+                          <>
+                            {selectedDayEvents.length === 0 ? (
+                              <p className="text-sm text-muted-foreground italic">No hearings scheduled for this date.</p>
+                            ) : (
+                              selectedDayEvents.map((h: any) => (
+                                <div key={h.id} className="p-3 rounded-lg border border-border/50 bg-muted/20">
+                                  <div className="flex items-center justify-between">
+                                    <div className="font-mono text-xs text-primary">
+                                      {new Date(h.scheduled_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                      {h.scheduled_end ? ` - ${new Date(h.scheduled_end).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                                    </div>
+                                    <Badge variant="outline" className="text-[10px] uppercase">{h.hearing_type}</Badge>
+                                  </div>
+                                  <p className="font-medium text-sm mt-1">{h.cases?.case_number} · {h.cases?.title}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {h.cases?.case_type ? `${h.cases?.case_type} · ` : ''}{h.courtroom || 'Courtroom TBD'}
+                                  </p>
+                                </div>
+                              ))
+                            )}
+                          </>
+                        )}
+                        {view === 'week' && (
+                          <>
+                            {weekDays.map((d) => {
+                              const dayKey = toDayKey(d)
+                              const dayEvents = filteredHearings.filter(h => toDayKey(new Date(h.scheduled_start)) === dayKey)
+                              return (
+                                <div key={dayKey} className="p-3 rounded-lg border border-border/50 bg-muted/10">
+                                  <div className="flex items-center justify-between mb-2">
+                                    <span className="font-mono text-xs text-muted-foreground">
+                                      {d.toLocaleDateString('default', { weekday: 'short', month: 'short', day: 'numeric' })}
+                                    </span>
+                                    <span className="text-xs text-muted-foreground">{dayEvents.length} hearings</span>
+                                  </div>
+                                  {dayEvents.length === 0 ? (
+                                    <p className="text-xs text-muted-foreground italic">No hearings scheduled.</p>
+                                  ) : (
+                                    <div className="space-y-2">
+                                      {dayEvents.map((h: any) => (
+                                        <div key={h.id} className="p-2 rounded border border-border/50 bg-background">
+                                          <div className="flex items-center justify-between">
+                                            <div className="font-mono text-xs text-primary">
+                                              {new Date(h.scheduled_start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                            </div>
+                                            <Badge variant="outline" className="text-[10px] uppercase">{h.hearing_type}</Badge>
+                                          </div>
+                                          <p className="text-sm mt-1">{h.cases?.case_number} · {h.cases?.title}</p>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </Card>
+          <div className="mt-3 text-xs text-muted-foreground flex items-center gap-3">
+            <span className="font-mono tracking-widest uppercase">Heatmap:</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-emerald-500/60" /> Light (&lt;50%)</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500/60" /> Moderate (50-80%)</span>
+            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-red-500/60" /> Overload (&gt;80%)</span>
+          </div>
         </div>
       </div>
     </div>

@@ -58,6 +58,8 @@ export default function SearchPage() {
           title,
           status,
           filing_date,
+          priority_level,
+          assigned_judge_id,
           courts (name),
           hearings (
             scheduled_start,
@@ -72,6 +74,18 @@ export default function SearchPage() {
                 setResults(data)
 
                 const info: Record<string, any> = {}
+                const judgeIds = Array.from(new Set((data || []).map((c: any) => c.assigned_judge_id).filter(Boolean)))
+                const { data: constraints } = await supabase
+                    .from("schedule_constraints")
+                    .select("entity_id,start_time,end_time,reason")
+                    .in("entity_id", judgeIds.length ? judgeIds : ["00000000-0000-0000-0000-000000000000"])
+
+                const judgeHasBlock = (judgeId: string | null, target: Date | null) => {
+                    if (!judgeId || !target) return false
+                    return (constraints || []).some((c: any) => c.entity_id === judgeId &&
+                        new Date(c.start_time) <= target && new Date(c.end_time) >= target)
+                }
+
                 for (const c of data || []) {
                     const { count: aheadCount } = await supabase
                         .from("cases")
@@ -82,10 +96,17 @@ export default function SearchPage() {
                     const nextHearing = c.hearings?.length
                         ? c.hearings.map((h: any) => new Date(h.scheduled_start)).sort((a: any, b: any) => a - b)[0]
                         : null
+                    const reasons: string[] = []
+                    if ((aheadCount || 0) > 0) reasons.push(`${aheadCount} older cases ahead`)
+                    if ((c.priority_level || 0) >= 4) reasons.push("urgent priority queueing")
+                    if (judgeHasBlock(c.assigned_judge_id, nextHearing)) reasons.push("assigned judge unavailable")
+                    if (!nextHearing) reasons.push("no hearing slot scheduled yet")
+                    const ciDays = Math.min(14, Math.max(3, Math.ceil(((aheadCount || 0) / 10))))
                     info[c.case_number] = {
                         queue_position: (aheadCount || 0) + 1,
                         next_hearing: nextHearing,
-                        ci_days: 3
+                        ci_days: ciDays,
+                        reasons
                     }
                 }
                 setQueueInfo(info)
@@ -399,9 +420,12 @@ export default function SearchPage() {
                                                     </div>
                                                 </div>
                                                 <div className="mt-4 text-xs text-muted-foreground">
-                                                    Delay explanation: {queueInfo[c.case_number]?.queue_position > 10
-                                                        ? "Older urgent cases ahead in the queue."
-                                                        : "Scheduling in progress; awaiting slot availability."}
+                                                    <p className="font-mono tracking-widest text-muted-foreground mb-2">DELAY EXPLANATION</p>
+                                                    <p>
+                                                        {(queueInfo[c.case_number]?.reasons || []).length
+                                                            ? queueInfo[c.case_number].reasons.join("; ")
+                                                            : "Scheduling in progress; awaiting slot availability."}
+                                                    </p>
                                                 </div>
                                                 <div className="mt-4">
                                                     <p className="text-xs font-mono tracking-widest text-muted-foreground mb-2">PRIORITY REQUEST</p>

@@ -23,6 +23,9 @@ export default function SearchPage() {
     const [ragResults, setRagResults] = useState<any[] | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [mode, setMode] = useState<"status" | "semantic">("status")
+    const [queueInfo, setQueueInfo] = useState<Record<string, any>>({})
+    const [requestNote, setRequestNote] = useState<Record<string, string>>({})
+    const [requestStatus, setRequestStatus] = useState<Record<string, string>>({})
 
     const handleSearch = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -39,6 +42,8 @@ export default function SearchPage() {
                 const { data, error } = await supabase
                     .from("cases")
                     .select(`
+          id,
+          court_id,
           case_number,
           title,
           status,
@@ -55,6 +60,25 @@ export default function SearchPage() {
 
                 if (error) throw error
                 setResults(data)
+
+                const info: Record<string, any> = {}
+                for (const c of data || []) {
+                    const { count: aheadCount } = await supabase
+                        .from("cases")
+                        .select("id", { count: "exact", head: true })
+                        .eq("court_id", c.court_id)
+                        .lt("filing_date", c.filing_date)
+                        .eq("status", "open")
+                    const nextHearing = c.hearings?.length
+                        ? c.hearings.map((h: any) => new Date(h.scheduled_start)).sort((a: any, b: any) => a - b)[0]
+                        : null
+                    info[c.case_number] = {
+                        queue_position: (aheadCount || 0) + 1,
+                        next_hearing: nextHearing,
+                        ci_days: 3
+                    }
+                }
+                setQueueInfo(info)
             } else {
                 const res = await fetch("/api/rag/search", {
                     method: "POST",
@@ -205,6 +229,65 @@ export default function SearchPage() {
                                                 ) : (
                                                     <p className="text-sm text-muted-foreground italic">No upcoming hearings scheduled.</p>
                                                 )}
+                                            </div>
+
+                                            {/* Transparency Panel */}
+                                            <div className="mt-6 pt-6 border-t border-border/50">
+                                                <h4 className="text-sm font-medium mb-3">Transparency</h4>
+                                                <div className="grid md:grid-cols-2 gap-4 text-sm">
+                                                    <div className="bg-muted/30 rounded-lg p-3">
+                                                        <p className="text-xs text-muted-foreground">Queue Position</p>
+                                                        <p className="font-mono">{queueInfo[c.case_number]?.queue_position || "-"}</p>
+                                                    </div>
+                                                    <div className="bg-muted/30 rounded-lg p-3">
+                                                        <p className="text-xs text-muted-foreground">Projected Next Hearing</p>
+                                                        <p className="font-mono">
+                                                            {queueInfo[c.case_number]?.next_hearing
+                                                                ? new Date(queueInfo[c.case_number].next_hearing).toLocaleDateString()
+                                                                : "TBD"} (±{queueInfo[c.case_number]?.ci_days || 3} days)
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="mt-4 text-xs text-muted-foreground">
+                                                    Delay explanation: {queueInfo[c.case_number]?.queue_position > 10
+                                                        ? "Older urgent cases ahead in the queue."
+                                                        : "Scheduling in progress; awaiting slot availability."}
+                                                </div>
+                                                <div className="mt-4">
+                                                    <p className="text-xs font-mono tracking-widest text-muted-foreground mb-2">PRIORITY REQUEST</p>
+                                                    <textarea
+                                                        className="w-full border border-border rounded-md bg-transparent p-2 text-xs"
+                                                        rows={2}
+                                                        placeholder="Request priority review with justification..."
+                                                        value={requestNote[c.case_number] || ""}
+                                                        onChange={(e) => setRequestNote(prev => ({ ...prev, [c.case_number]: e.target.value }))}
+                                                    />
+                                                    <div className="flex items-center gap-2 mt-2">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={async () => {
+                                                                const justification = requestNote[c.case_number]?.trim()
+                                                                if (!justification) return
+                                                                const res = await fetch("/api/transparency/request", {
+                                                                    method: "POST",
+                                                                    headers: { "Content-Type": "application/json" },
+                                                                    body: JSON.stringify({ case_id: c.id, justification }),
+                                                                })
+                                                                const json = await res.json()
+                                                                setRequestStatus(prev => ({
+                                                                    ...prev,
+                                                                    [c.case_number]: res.ok ? "Request submitted" : (json?.error || "Request failed")
+                                                                }))
+                                                            }}
+                                                        >
+                                                            Submit Request
+                                                        </Button>
+                                                        {requestStatus[c.case_number] && (
+                                                            <span className="text-xs text-muted-foreground">{requestStatus[c.case_number]}</span>
+                                                        )}
+                                                    </div>
+                                                </div>
                                             </div>
                                         </CardContent>
                                     </Card>

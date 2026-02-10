@@ -71,6 +71,8 @@ export default function CaseDetailsPage() {
     const [mlPredictions, setMlPredictions] = useState<{ duration?: number; hearings?: number } | null>(null)
     const [judgeRanks, setJudgeRanks] = useState<any[] | null>(null)
     const [judgeError, setJudgeError] = useState<string | null>(null)
+    const [outcomePreds, setOutcomePreds] = useState<any | null>(null)
+    const [outcomeError, setOutcomeError] = useState<string | null>(null)
     const [profile, setProfile] = useState<any>(null)
     const [documentSignatures, setDocumentSignatures] = useState<Record<string, any[]>>({})
     const [documentVersions, setDocumentVersions] = useState<Record<string, any[]>>({})
@@ -199,7 +201,7 @@ export default function CaseDetailsPage() {
                         complexity_score: caseData.complexity_score || 5,
                         court_id: caseData.court_id,
                     },
-                    judges
+                    judges as any
                 )
                 setJudgeRanks(ranked.slice(0, 5))
             } catch (err: any) {
@@ -209,6 +211,29 @@ export default function CaseDetailsPage() {
         }
 
         fetchJudgeRanks()
+    }, [caseData])
+
+    useEffect(() => {
+        const fetchOutcomes = async () => {
+            if (!caseData) return
+            setOutcomeError(null)
+            const featurePayload = buildFeaturePayload(caseData)
+            try {
+                const res = await fetch("/api/ml/outcomes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(featurePayload),
+                })
+                const json = await res.json()
+                if (!res.ok) throw new Error(json?.error || "Outcome prediction failed")
+                setOutcomePreds(json)
+            } catch (err: any) {
+                console.error(err)
+                setOutcomeError(err.message || "Outcome inference failed")
+            }
+        }
+
+        fetchOutcomes()
     }, [caseData])
 
     useEffect(() => {
@@ -751,6 +776,25 @@ export default function CaseDetailsPage() {
                                 <InfoCard icon={Calendar} label="Filing Date" value={new Date(caseData.filing_date).toLocaleDateString()} />
                                 <InfoCard icon={Clock} label="Priority Level" value={`${caseData.priority_level} - ${getPrioLabel(caseData.priority_level)}`} />
                             </div>
+
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase text-muted-foreground">Adjournments</CardTitle>
+                                    <CardDescription>Adjournment tracking and reasons</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    {caseData.adjournments && caseData.adjournments.length > 0 ? (
+                                        caseData.adjournments.map((a: any) => (
+                                            <div key={a.id} className="border border-border/50 rounded-md p-3">
+                                                <p className="font-medium">{a.reason}</p>
+                                                <p className="text-xs text-muted-foreground">{new Date(a.requested_at).toLocaleString()}</p>
+                                            </div>
+                                        ))
+                                    ) : (
+                                        <p className="text-sm text-muted-foreground">No adjournments recorded.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
                         </div>
 
                         {/* Recent Activity / Sidebar */}
@@ -795,6 +839,42 @@ export default function CaseDetailsPage() {
                                                     <li>adjournments_count: {featurePayload.adjournments_count}</li>
                                                 </ul>
                                             </div>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle className="text-sm font-mono tracking-widest uppercase">Outcome Signals</CardTitle>
+                                    <CardDescription>Synthetic probabilities for demo</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    {outcomeError && (
+                                        <Alert variant="destructive">
+                                            <AlertCircle className="h-4 w-4" />
+                                            <AlertTitle>Prediction Error</AlertTitle>
+                                            <AlertDescription>{outcomeError}</AlertDescription>
+                                        </Alert>
+                                    )}
+                                    {!outcomeError && outcomePreds && (
+                                        <div className="space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">Settlement probability</span>
+                                                <span className="font-mono">{(outcomePreds.settlement_probability * 100).toFixed(1)}%</span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">Plaintiff win probability</span>
+                                                <span className="font-mono">{(outcomePreds.plaintiff_win_probability * 100).toFixed(1)}%</span>
+                                            </div>
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-muted-foreground">Appeal likelihood</span>
+                                                <span className="font-mono">{(outcomePreds.appeal_probability * 100).toFixed(1)}%</span>
+                                            </div>
+                                            {outcomePreds.settlement_probability >= 0.7 && (
+                                                <div className="mt-2 rounded-md bg-emerald-500/10 text-emerald-600 text-xs p-2">
+                                                    Suggested: Recommend mediation (high settlement probability).
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </CardContent>

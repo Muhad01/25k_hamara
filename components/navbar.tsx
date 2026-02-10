@@ -5,13 +5,6 @@ import { motion, AnimatePresence } from "framer-motion"
 import Link from "next/link"
 import { ThemeToggle } from "@/components/theme-toggle"
 
-const navLinks = [
-  { label: "Overview", href: "#overview" },
-  { label: "Modules", href: "#modules" },
-  { label: "Explainability", href: "#explainability" },
-  { label: "Contact", href: "#contact" },
-]
-
 export function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isVisible, setIsVisible] = useState(true)
@@ -74,21 +67,7 @@ export function Navbar() {
             <span className="w-1.5 h-1.5 rounded-full bg-accent group-hover:scale-150 transition-transform duration-300" />
           </Link>
 
-          {/* Desktop Navigation */}
-          <ul className="hidden md:flex items-center gap-8">
-            {navLinks.map((link, index) => (
-              <li key={link.label}>
-                <button
-                  onClick={() => scrollToSection(link.href)}
-                  className="group relative font-mono text-xs tracking-wider text-muted-foreground hover:text-foreground transition-colors duration-300"
-                >
-                  <span className="text-accent mr-1">0{index + 1}</span>
-                  {link.label.toUpperCase()}
-                  <span className="absolute -bottom-1 left-0 w-0 h-px bg-foreground group-hover:w-full transition-all duration-300" />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <div className="hidden md:flex" />
 
           {/* Right Side - Theme Toggle, Status & Sign In */}
           <div className="hidden md:flex items-center gap-6">
@@ -150,28 +129,12 @@ export function Navbar() {
             className="fixed inset-0 z-40 bg-background/95 backdrop-blur-lg md:hidden"
           >
             <nav className="flex flex-col items-center justify-center h-full gap-8">
-              {navLinks.map((link, index) => (
-                <motion.button
-                  key={link.label}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 20 }}
-                  transition={{ delay: index * 0.1 }}
-                  onClick={() => scrollToSection(link.href)}
-                  className="group text-4xl font-sans tracking-tight text-foreground"
-                >
-                  <span className="text-accent font-mono text-sm mr-2">0{index + 1}</span>
-                  {link.label}
-                </motion.button>
-              ))}
-
               {/* Mobile Theme Toggle */}
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 20 }}
-                transition={{ delay: 0.3 }}
-                className="mt-4"
+                transition={{ delay: 0.1 }}
               >
                 <ThemeToggle />
               </motion.div>
@@ -182,8 +145,8 @@ export function Navbar() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 20 }}
-                  transition={{ delay: 0.35 }}
-                  className="px-8 py-3 border border-border rounded-full font-mono text-sm tracking-widest uppercase bg-transparent hover:bg-foreground hover:text-background transition-colors duration-500 mt-4"
+                  transition={{ delay: 0.15 }}
+                  className="px-8 py-3 border border-border rounded-full font-mono text-sm tracking-widest uppercase bg-transparent hover:bg-foreground hover:text-background transition-colors duration-500"
                 >
                   Open Console
                 </motion.button>
@@ -192,8 +155,8 @@ export function Navbar() {
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: 0.5 }}
-                className="flex items-center gap-3 mt-8"
+                transition={{ delay: 0.25 }}
+                className="flex items-center gap-3"
               >
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />

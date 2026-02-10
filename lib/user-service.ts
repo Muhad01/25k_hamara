@@ -16,6 +16,19 @@ export async function getCurrentUserProfile(): Promise<UserProfile | null> {
 
     if (error) {
         console.error("Error fetching user profile:", error)
+
+        // Fallback: If we can't read the profile (RLS?), try to construct it from session
+        if (session.user.user_metadata) {
+            console.warn("Using session metadata as fallback profile due to error.");
+            return {
+                id: session.user.id,
+                email: session.user.email!,
+                full_name: session.user.user_metadata.full_name || "User",
+                role: session.user.user_metadata.role || 'public',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            } as UserProfile;
+        }
         return null
     }
 

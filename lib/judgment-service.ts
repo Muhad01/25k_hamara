@@ -38,16 +38,25 @@ export async function submitJudgment(data: Omit<Judgment, 'judge_id'>) {
 
 export async function getMyPendingCases() {
     const profile = await getCurrentUserProfile();
-    if (!profile) throw new Error('Unauthorized');
+    if (!profile) throw new Error('Unauthorized: No user profile found');
 
-    // Fetch cases assigned to this judge that are NOT closed
-    const { data, error } = await supabase
+    let query = supabase
         .from('cases')
-        .select('id, case_number, title')
-        .eq('assigned_judge_id', profile.id)
+        .select('id, case_number, title, assigned_judge_id') // Added assigned_judge_id to check
         .neq('status', 'closed');
 
+    // Filter: If NOT admin, only show cases assigned to this user
+    if (profile.role !== 'admin') {
+        query = query.eq('assigned_judge_id', profile.id);
+    }
+
+    const { data, error } = await query;
+
     if (error) throw error;
+
+    // Debug info
+    console.log(`Fetched ${data?.length} pending cases for role ${profile.role}`);
+
     return data;
 }
 

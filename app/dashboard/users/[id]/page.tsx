@@ -76,7 +76,7 @@ export default function EditUserPage() {
                 full_name: formData.full_name,
                 role: formData.role as any,
                 // Convert empty string back to null for database
-                assigned_court_id: formData.assigned_court_id || null
+                assigned_court_id: formData.assigned_court_id || undefined
             })
 
             setSuccess(true)

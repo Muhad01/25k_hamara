@@ -52,8 +52,28 @@ export async function getCaseDetails(id: string) {
 }
 
 export async function createCase(caseData: Partial<Case>) {
-    const profile = await getCurrentUserProfile();
-    if (!profile) throw new Error('Unauthorized');
+    // 1. Ensure Profile Exists to avoid FK errors
+    try {
+        const { error: ensureError } = await supabase.rpc('ensure_profile_exists');
+        if (ensureError) console.error("ensure_profile_exists failed:", ensureError);
+    } catch (e) {
+        console.error("RPC ensure_profile_exists failed", e);
+    }
+
+    // 2. Fetch Profile
+    let profile = await getCurrentUserProfile();
+
+    if (!profile) {
+        console.warn("createCase: Profile not found even after ensure_profile_exists. Retrying fetch...");
+        profile = await getCurrentUserProfile();
+    }
+
+    if (!profile) {
+        console.error("createCase: User Unauthorized! Profile fetch still failed.");
+        throw new Error('Unauthorized: Could not fetch user profile.');
+    }
+
+    console.log("createCase: Creating case for user:", profile.id, "Role:", profile.role);
 
     // Automatically set court_id from the user's profile if they are staff
     // Or if admin, they must provide it.

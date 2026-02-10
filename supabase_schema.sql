@@ -6,7 +6,7 @@ CREATE EXTENSION IF NOT EXISTS "vector";
 -- -----------------------------------------------------------------------------
 -- 1. ENUMS
 -- -----------------------------------------------------------------------------
-CREATE TYPE user_role AS ENUM ('admin', 'judge', 'lawyer', 'clerk', 'public');
+CREATE TYPE user_role AS ENUM ('admin', 'judge', 'lawyer', 'clerk', 'public', 'chief_justice', 'presiding_judge', 'scheduler');
 CREATE TYPE court_type AS ENUM ('supreme', 'high', 'district');
 CREATE TYPE case_status AS ENUM ('open', 'closed', 'pending', 'dismissed');
 CREATE TYPE case_type AS ENUM ('criminal', 'civil', 'family', 'corporate', 'constitutional', 'labor');
@@ -22,6 +22,16 @@ CREATE TABLE public.courts (
     name TEXT NOT NULL,
     type court_type NOT NULL,
     location TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Jurisdictions: Divisions and territorial boundaries
+CREATE TABLE public.jurisdictions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    court_id UUID REFERENCES public.courts(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    division case_type NOT NULL,
+    territory TEXT NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -65,6 +75,7 @@ CREATE TABLE public.cases (
     filing_date DATE DEFAULT CURRENT_DATE,
     assigned_judge_id UUID REFERENCES public.users(id),
     created_by UUID REFERENCES public.users(id),
+    jurisdiction_id UUID REFERENCES public.jurisdictions(id),
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(court_id, case_number)
@@ -121,6 +132,25 @@ CREATE TABLE public.hearings (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Case Transfers: Cross-court movement
+CREATE TABLE public.case_transfers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    case_id UUID REFERENCES public.cases(id) ON DELETE CASCADE,
+    from_court_id UUID REFERENCES public.courts(id),
+    to_court_id UUID REFERENCES public.courts(id),
+    reason TEXT,
+    transferred_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Case Appeals: Appellate tracking
+CREATE TABLE public.case_appeals (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    case_id UUID REFERENCES public.cases(id) ON DELETE CASCADE,
+    appellate_court_id UUID REFERENCES public.courts(id),
+    status TEXT DEFAULT 'filed',
+    filed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Case Lawyers: Link cases to lawyers for accurate filtering/conflict checks
 CREATE TABLE public.case_lawyers (
     case_id UUID REFERENCES public.cases(id) ON DELETE CASCADE,
@@ -148,9 +178,12 @@ CREATE TABLE public.schedule_constraints (
 ALTER TABLE public.courts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.judge_metrics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.jurisdictions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hearings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.case_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.case_appeals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.document_signatures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.case_lawyers ENABLE ROW LEVEL SECURITY;
@@ -167,6 +200,10 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- POLICIES: COURTS
 CREATE POLICY "Courts are viewable by everyone" ON public.courts FOR SELECT USING (true);
 CREATE POLICY "Courts manageable by admins only" ON public.courts FOR ALL USING (public.get_user_role() = 'admin');
+
+-- POLICIES: JURISDICTIONS
+CREATE POLICY "Jurisdictions are viewable by everyone" ON public.jurisdictions FOR SELECT USING (true);
+CREATE POLICY "Jurisdictions manageable by admins" ON public.jurisdictions FOR ALL USING (public.get_user_role() = 'admin');
 
 -- POLICIES: USERS (PROFILES)
 CREATE POLICY "Users can view own profile" ON public.users FOR SELECT USING (auth.uid() = id);
@@ -196,6 +233,18 @@ CREATE POLICY "Clerks and Admins can create/edit cases" ON public.cases FOR ALL 
 -- POLICIES: HEARINGS
 CREATE POLICY "Hearings are public" ON public.hearings FOR SELECT USING (true);
 CREATE POLICY "Clerks and Admins manage hearings" ON public.hearings FOR ALL USING (public.get_user_role() IN ('clerk', 'admin'));
+
+-- POLICIES: CASE TRANSFERS
+CREATE POLICY "Case transfers are viewable by staff" ON public.case_transfers FOR SELECT USING (
+    public.get_user_role() IN ('judge', 'clerk', 'admin', 'chief_justice', 'presiding_judge', 'scheduler')
+);
+CREATE POLICY "Admins manage case transfers" ON public.case_transfers FOR ALL USING (public.get_user_role() IN ('admin', 'chief_justice', 'presiding_judge'));
+
+-- POLICIES: CASE APPEALS
+CREATE POLICY "Case appeals are viewable by staff" ON public.case_appeals FOR SELECT USING (
+    public.get_user_role() IN ('judge', 'clerk', 'admin', 'chief_justice', 'presiding_judge', 'scheduler')
+);
+CREATE POLICY "Admins manage case appeals" ON public.case_appeals FOR ALL USING (public.get_user_role() IN ('admin', 'chief_justice', 'presiding_judge'));
 
 -- POLICIES: DOCUMENTS
 CREATE POLICY "Documents are viewable by staff" ON public.documents FOR SELECT USING (

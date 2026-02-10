@@ -535,8 +535,21 @@ export default function SchedulePage() {
                     <p>Case {s.case_number} prioritized due to {s.explainability?.priority_ordering?.urgency || "urgency"}.</p>
                     <p>Judge selection: {s.explainability?.judge_selection?.judge_name}.</p>
                     <p>Alternatives: {(s.explainability?.alternative_scenarios || []).map((a: any) => a.judge_name).join(", ")}</p>
+                    {(s.explainability?.delay_explanation || []).length > 0 && (
+                      <p>Delay factors: {s.explainability.delay_explanation.join("; ")}</p>
+                    )}
                   </div>
                 ))}
+                {(runResult.scheduled || []).length === 0 && (runResult.conflicts || []).length > 0 && (
+                  <div className="space-y-1">
+                    <p>No cases could be scheduled. Primary conflict reasons:</p>
+                    {(runResult.conflicts || []).slice(0, 5).map((c: any, idx: number) => (
+                      <p key={idx}>
+                        {c.case_number || "Case"}: {c.reason}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

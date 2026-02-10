@@ -20,6 +20,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { supabase } from "@/lib/supabase/client"
+import { getCurrentUserProfile } from "@/lib/user-service"
 
 const menuItems = [
     {
@@ -67,6 +68,7 @@ const menuItems = [
 export function DashboardSidebar() {
     const [isCollapsed, setIsCollapsed] = useState(false)
     const [isMounted, setIsMounted] = useState(false)
+    const [profile, setProfile] = useState<any>(null)
     const pathname = usePathname()
     const router = useRouter()
 
@@ -85,6 +87,18 @@ export function DashboardSidebar() {
             localStorage.setItem("sidebarCollapsed", String(isCollapsed))
         }
     }, [isCollapsed, isMounted])
+
+    useEffect(() => {
+        const loadProfile = async () => {
+            try {
+                const data = await getCurrentUserProfile()
+                setProfile(data)
+            } catch (err) {
+                console.error(err)
+            }
+        }
+        loadProfile()
+    }, [])
 
     const handleToggle = () => {
         setIsCollapsed(!isCollapsed)
@@ -197,7 +211,14 @@ export function DashboardSidebar() {
                         )}
                     >
                         <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-500 to-sky-500 flex items-center justify-center">
-                            <span className="font-mono text-xs font-bold">CA</span>
+                            <span className="font-mono text-xs font-bold">
+                                {(profile?.full_name || profile?.email || "U")
+                                    .split(" ")
+                                    .map((p: string) => p[0])
+                                    .join("")
+                                    .slice(0, 2)
+                                    .toUpperCase()}
+                            </span>
                         </div>
                         <AnimatePresence mode="wait">
                             {!isCollapsed && (
@@ -208,9 +229,14 @@ export function DashboardSidebar() {
                                     transition={{ duration: 0.2 }}
                                     className="overflow-hidden"
                                 >
-                                    <p className="font-mono text-xs font-medium">Court Admin</p>
+                                    <p className="font-mono text-xs font-medium">
+                                        {profile?.full_name || "User"}
+                                    </p>
                                     <p className="font-mono text-[10px] text-muted-foreground">
-                                        Scheduling Console
+                                        {profile?.email || "No email"}
+                                    </p>
+                                    <p className="font-mono text-[10px] text-muted-foreground">
+                                        {profile?.role ? `Role: ${profile.role}` : "Role: public"}
                                     </p>
                                 </motion.div>
                             )}

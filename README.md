@@ -15,6 +15,7 @@ Judicial systems face massive case backlogs from inefficient scheduling that ign
 - Independent dockets with cross-court case transfers and appeals.
 - Role-based access: Chief Justice or Presiding Judge, Court Administrator or Scheduler, Lawyers or Public Prosecutors, Litigants or Public (read-only).
 - Jurisdiction management: Civil, Criminal, Family, Tax, Constitutional divisions with territorial boundaries.
+  - Implemented: courts table with court types, jurisdictions with territorial boundaries, transfers/appeals tables, and extended roles (chief_justice, presiding_judge, scheduler).
 
 ### 2. Comprehensive Case Management System (11 Points)
 - Case filing and registration with metadata: type, jurisdiction, parties, filing date.

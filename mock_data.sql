@@ -16,6 +16,14 @@ VALUES
   ('c0000000-0000-0000-0000-000000000003', 'District Court of Downtown', 'district', 'Downtown')
 ON CONFLICT (id) DO NOTHING;
 
+-- Jurisdictions
+INSERT INTO public.jurisdictions (id, court_id, name, division, territory)
+VALUES
+  ('j0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Supreme Civil Division', 'civil', 'Metro City'),
+  ('j0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000002', 'High Criminal Division', 'criminal', 'North District'),
+  ('j0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000003', 'District Family Division', 'family', 'Downtown')
+ON CONFLICT (id) DO NOTHING;
+
 -- -----------------------------------------------------------------------------
 -- 2. USERS (MOCKED VIA AUTH.USERS)
 -- -----------------------------------------------------------------------------
@@ -53,6 +61,9 @@ DECLARE
   lawyer_id UUID := '00000000-0000-0000-0000-000000000002';
   clerk_id UUID := '00000000-0000-0000-0000-000000000003';
   admin_id UUID := '00000000-0000-0000-0000-000000000004';
+  chief_id UUID := '00000000-0000-0000-0000-000000000005';
+  presiding_id UUID := '00000000-0000-0000-0000-000000000006';
+  scheduler_id UUID := '00000000-0000-0000-0000-000000000007';
   court_id UUID := 'c0000000-0000-0000-0000-000000000003'; -- District Court
 BEGIN
   -- 1. Create Mock Auth Users (Password: password123)
@@ -82,6 +93,24 @@ BEGIN
     VALUES (admin_id, '00000000-0000-0000-0000-000000000000', 'admin@system.com', crypt('password123', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Sys Admin", "role":"admin"}', now(), now(), 'authenticated', false);
   END IF;
 
+  -- Chief Justice
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE email = 'chief@court.com') THEN
+    INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, role, is_super_admin)
+    VALUES (chief_id, '00000000-0000-0000-0000-000000000000', 'chief@court.com', crypt('password123', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Chief Justice", "role":"chief_justice"}', now(), now(), 'authenticated', false);
+  END IF;
+
+  -- Presiding Judge
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE email = 'presiding@court.com') THEN
+    INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, role, is_super_admin)
+    VALUES (presiding_id, '00000000-0000-0000-0000-000000000000', 'presiding@court.com', crypt('password123', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Presiding Judge", "role":"presiding_judge"}', now(), now(), 'authenticated', false);
+  END IF;
+
+  -- Scheduler
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE email = 'scheduler@court.com') THEN
+    INSERT INTO auth.users (id, instance_id, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, role, is_super_admin)
+    VALUES (scheduler_id, '00000000-0000-0000-0000-000000000000', 'scheduler@court.com', crypt('password123', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Court Scheduler", "role":"scheduler"}', now(), now(), 'authenticated', false);
+  END IF;
+
   -- 2. Update Public Profiles
   -- Because our trigger 'handle_new_user' might have fired (or not, depending on trigger timing/method),
   -- we ensure the public.users table has the correct specific details (like assigned_court_id).
@@ -106,6 +135,21 @@ BEGIN
   VALUES (admin_id, 'admin@system.com', 'Sys Admin', 'admin')
   ON CONFLICT (id) DO UPDATE SET role = 'admin';
 
+  -- Upsert Chief Justice
+  INSERT INTO public.users (id, email, full_name, role, assigned_court_id)
+  VALUES (chief_id, 'chief@court.com', 'Chief Justice', 'chief_justice', 'c0000000-0000-0000-0000-000000000001')
+  ON CONFLICT (id) DO UPDATE SET role = 'chief_justice';
+
+  -- Upsert Presiding Judge
+  INSERT INTO public.users (id, email, full_name, role, assigned_court_id)
+  VALUES (presiding_id, 'presiding@court.com', 'Presiding Judge', 'presiding_judge', 'c0000000-0000-0000-0000-000000000002')
+  ON CONFLICT (id) DO UPDATE SET role = 'presiding_judge';
+
+  -- Upsert Scheduler
+  INSERT INTO public.users (id, email, full_name, role, assigned_court_id)
+  VALUES (scheduler_id, 'scheduler@court.com', 'Court Scheduler', 'scheduler', 'c0000000-0000-0000-0000-000000000003')
+  ON CONFLICT (id) DO UPDATE SET role = 'scheduler';
+
 END $$;
 
 -- -----------------------------------------------------------------------------
@@ -116,16 +160,17 @@ DECLARE
   court_id UUID := 'c0000000-0000-0000-0000-000000000003';
   judge_id UUID := '00000000-0000-0000-0000-000000000001';
   lawyer_id UUID := '00000000-0000-0000-0000-000000000002';
+  jurisdiction_id UUID := 'j0000000-0000-0000-0000-000000000003';
   case1_id UUID := uuid_generate_v4();
   case2_id UUID := uuid_generate_v4();
   case3_id UUID := uuid_generate_v4();
 BEGIN
   -- Insert Cases
-  INSERT INTO public.cases (id, court_id, case_number, title, description, case_type, status, priority_level, complexity_score, assigned_judge_id, created_by)
+  INSERT INTO public.cases (id, court_id, case_number, title, description, case_type, status, priority_level, complexity_score, assigned_judge_id, created_by, jurisdiction_id)
   VALUES
-  (case1_id, court_id, 'CIV-2024-001', 'Smith vs. Jones', 'Property dispute regarding boundary lines.', 'civil', 'open', 3, 4, judge_id, lawyer_id),
-  (case2_id, court_id, 'CRM-2024-042', 'State vs. Doe', 'Alleged theft of motor vehicle.', 'criminal', 'pending', 5, 2, judge_id, lawyer_id),
-  (case3_id, court_id, 'FAM-2024-105', 'Custody Hearing: Green', 'Child custody arrangement review.', 'family', 'open', 4, 7, judge_id, lawyer_id);
+  (case1_id, court_id, 'CIV-2024-001', 'Smith vs. Jones', 'Property dispute regarding boundary lines.', 'civil', 'open', 3, 4, judge_id, lawyer_id, jurisdiction_id),
+  (case2_id, court_id, 'CRM-2024-042', 'State vs. Doe', 'Alleged theft of motor vehicle.', 'criminal', 'pending', 5, 2, judge_id, lawyer_id, jurisdiction_id),
+  (case3_id, court_id, 'FAM-2024-105', 'Custody Hearing: Green', 'Child custody arrangement review.', 'family', 'open', 4, 7, judge_id, lawyer_id, jurisdiction_id);
 
   -- Insert Hearings
   INSERT INTO public.hearings (case_id, judge_id, courtroom, hearing_type, scheduled_start, scheduled_end, outcome, status)
@@ -154,6 +199,16 @@ BEGIN
   VALUES
   (case1_id, lawyer_id, 'plaint_initial.pdf', 'https://example.com/doc1.pdf', 'application/pdf', 'evidence'),
   (case2_id, lawyer_id, 'police_report.pdf', 'https://example.com/doc2.pdf', 'application/pdf', 'evidence');
+
+  -- Insert Case Transfers
+  INSERT INTO public.case_transfers (case_id, from_court_id, to_court_id, reason)
+  VALUES
+  (case1_id, 'c0000000-0000-0000-0000-000000000003', 'c0000000-0000-0000-0000-000000000002', 'Complexity requires High Court review');
+
+  -- Insert Case Appeals
+  INSERT INTO public.case_appeals (case_id, appellate_court_id, status)
+  VALUES
+  (case2_id, 'c0000000-0000-0000-0000-000000000001', 'filed');
 
 END $$;
 

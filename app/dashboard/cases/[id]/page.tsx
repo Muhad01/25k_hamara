@@ -432,6 +432,71 @@ export default function CaseDetailsPage() {
         }
     }
 
+    const handleUnsignDocument = async (doc: any) => {
+        try {
+            if (!profile) {
+                toast({ title: "Sign-in required", description: "Please sign in to modify signatures.", variant: "destructive" })
+                return
+            }
+            if (!canSign) {
+                toast({ title: "Not authorized", description: "Only judges or admins can remove signatures.", variant: "destructive" })
+                return
+            }
+
+            const signatures = documentSignatures[doc.id] || []
+            const latest = signatures[0]
+            if (!latest) {
+                toast({ title: "No signature found", description: "This document has no signatures to remove." })
+                return
+            }
+
+            const { error: sigError } = await supabase
+                .from("document_signatures")
+                .delete()
+                .eq("id", latest.id)
+            if (sigError) throw sigError
+
+            const { data: latestVersion } = await supabase
+                .from("document_versions")
+                .select("id")
+                .eq("document_id", doc.id)
+                .order("version_number", { ascending: false })
+                .limit(1)
+                .maybeSingle()
+
+            if (latestVersion?.id) {
+                await supabase
+                    .from("document_versions")
+                    .delete()
+                    .eq("id", latestVersion.id)
+            }
+
+            const updated = await supabase
+                .from("document_signatures")
+                .select(`
+                    id,
+                    document_id,
+                    signer_id,
+                    payload_hash,
+                    signature,
+                    algorithm,
+                    signed_at,
+                    signer:users (full_name, signing_public_key)
+                `)
+                .eq("document_id", doc.id)
+                .order("signed_at", { ascending: false })
+
+            const sigMap = { ...documentSignatures }
+            sigMap[doc.id] = updated.data || []
+            setDocumentSignatures(sigMap)
+
+            toast({ title: "Signature removed", description: "Latest signature has been removed." })
+        } catch (err: any) {
+            console.error(err)
+            toast({ title: "Unsign failed", description: err.message || "Unable to remove signature.", variant: "destructive" })
+        }
+    }
+
     const handleSignSharedDoc = async (doc: { name: string; url: string; type: string }) => {
         try {
             const record = await ensureDocumentRecord(doc)
@@ -452,6 +517,21 @@ export default function CaseDetailsPage() {
             setUploadError(err.message || "Unable to verify shared document.")
             toast({ title: "Verify failed", description: err.message || "Unable to verify shared document.", variant: "destructive" })
         }
+    }
+
+    const handleUnsignSharedDoc = async (doc: { name: string; url: string; type: string }) => {
+        try {
+            const record = await ensureDocumentRecord(doc)
+            await handleUnsignDocument(record)
+        } catch (err: any) {
+            console.error(err)
+            setUploadError(err.message || "Unable to unsign shared document.")
+            toast({ title: "Unsign failed", description: err.message || "Unable to unsign shared document.", variant: "destructive" })
+        }
+    }
+
+    const getSharedDocRecordId = (url: string) => {
+        return (caseData?.documents || []).find((d: any) => d.file_url === url)?.id || null
     }
 
     const handlePickDocument = () => {
@@ -1006,9 +1086,20 @@ export default function CaseDetailsPage() {
                                                 Verify
                                             </Button>
                                             {canSign && (
-                                                <Button size="sm" onClick={() => handleSignSharedDoc(doc)}>
-                                                    Sign
-                                                </Button>
+                                                <>
+                                                    <Button size="sm" onClick={() => handleSignSharedDoc(doc)}>
+                                                        Sign
+                                                    </Button>
+                                                    {(() => {
+                                                        const recordId = getSharedDocRecordId(doc.url)
+                                                        const hasSig = recordId ? (documentSignatures[recordId]?.length || 0) > 0 : false
+                                                        return hasSig ? (
+                                                            <Button variant="outline" size="sm" onClick={() => handleUnsignSharedDoc(doc)}>
+                                                                Unsign
+                                                            </Button>
+                                                        ) : null
+                                                    })()}
+                                                </>
                                             )}
                                             <a href={doc.url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
                                                 View
@@ -1047,9 +1138,16 @@ export default function CaseDetailsPage() {
                                                 Verify
                                             </Button>
                                             {canSign && (
-                                                <Button size="sm" onClick={() => handleSignDocument(d)}>
-                                                    Sign
-                                                </Button>
+                                                <>
+                                                    <Button size="sm" onClick={() => handleSignDocument(d)}>
+                                                        Sign
+                                                    </Button>
+                                                    {documentSignatures[d.id]?.length ? (
+                                                        <Button variant="outline" size="sm" onClick={() => handleUnsignDocument(d)}>
+                                                            Unsign
+                                                        </Button>
+                                                    ) : null}
+                                                </>
                                             )}
                                             <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
                                                 View
